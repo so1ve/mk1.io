@@ -12,7 +12,7 @@ useHead({ title: "Activity" });
 		<header class="page-head">
 			<h1>Activity</h1>
 			<p class="lede">
-				What I have been working on, from my public
+				Public
 				<a :href="`https://github.com/${GITHUB_USER}`" target="_blank">
 					GitHub
 				</a>
@@ -24,7 +24,7 @@ useHead({ title: "Activity" });
 
 		<section aria-labelledby="hot-spots" class="block">
 			<header class="block-head">
-				<h2 id="hot-spots">Where the work went</h2>
+				<h2 id="hot-spots">Active repositories</h2>
 				<span class="block-note">Last {{ HOT_SPOT_WEEKS }} weeks</span>
 			</header>
 			<HotSpots :spots="hotSpots" />

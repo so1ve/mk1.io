@@ -1,31 +1,56 @@
 <script setup lang="ts">
 import type { Project } from "../feeds";
 import { GITHUB_USER } from "../feeds";
-import { formatCompact, formatDate } from "../format";
 import { useSiteData } from "../site-data";
 
-const { repositories } = await useSiteData();
+const { repositories, hotSpots, builtAt } = await useSiteData();
+
+const DAY = 24 * 60 * 60 * 1000;
+const MIN_FEATURED_SCORE = 4.2;
+const now = Date.parse(builtAt);
+const recentWork = new Map(
+	hotSpots.map((spot) => [spot.url, spot.commits + spot.pullRequests * 5]),
+);
+
+// Rank active repositories by combining popularity (log-scaled stars and
+// forks), recency decay (~1-year half-life), and recent commit/PR activity so
+// active work surfaces above stale repos without burying popular libraries.
+function repoScore(project: Project) {
+	const ageDays = Math.max(0, (now - Date.parse(project.pushedAt)) / DAY);
+	const recency = 0.5 ** (ageDays / 365);
+	const impact = Math.log2(1 + project.stars + project.forks * 0.5);
+	const activity = Math.min(
+		1.5,
+		Math.log2(1 + (recentWork.get(project.url) ?? 0)) * 0.2,
+	);
+	const described = project.description ? 0.8 : 0;
+
+	return (
+		impact * (0.35 + 0.65 * recency) + recency * 1.2 + activity + described
+	);
+}
 
 const pinnedUrls = new Set(repositories.pinned.map((project) => project.url));
-const active = repositories.owned.filter(
-	(project) => !project.archived && !pinnedUrls.has(project.url),
-);
-const archived = repositories.owned.filter((project) => project.archived);
+const scored = repositories.owned
+	.filter((project) => !project.archived && !pinnedUrls.has(project.url))
+	.map((project) => ({ project, score: repoScore(project) }))
+	.toSorted(
+		(a, b) =>
+			b.score - a.score || b.project.pushedAt.localeCompare(a.project.pushedAt),
+	);
 
-// The list is rendered once in update order. Each row also carries its rank by
-// stars, and CSS picks which rank to apply, so sorting works without scripts.
-const starRank = new Map(
-	active
-		.toSorted(
-			(a, b) => b.stars - a.stars || b.pushedAt.localeCompare(a.pushedAt),
-		)
-		.map((project, index) => [project.url, index]),
-);
+const featured = scored
+	.filter((entry) => entry.score >= MIN_FEATURED_SCORE)
+	.map((entry) => entry.project);
+const more = scored
+	.filter((entry) => entry.score < MIN_FEATURED_SCORE)
+	.map((entry) => entry.project);
 // GitHub counts a contribution even for a single commit; keep the list to
 // projects with some following.
 const contributed = repositories.contributed.filter(
-	(project: Project) => project.stars >= 50,
+	(project: Project) => !project.archived && project.stars >= 50,
 );
+const githubUrl = `https://github.com/${GITHUB_USER}`;
 
 useHead({ title: "Projects" });
 </script>
@@ -35,11 +60,9 @@ useHead({ title: "Projects" });
 		<header class="page-head">
 			<h1>Projects</h1>
 			<p class="lede">
-				Things I made, and projects I help maintain. Data comes from
-				<a :href="`https://github.com/${GITHUB_USER}`" target="_blank">
-					GitHub
-				</a>
-				and updates with each deploy.
+				Public
+				<a :href="githubUrl" target="_blank">GitHub</a>
+				repositories.
 			</p>
 		</header>
 
@@ -53,58 +76,15 @@ useHead({ title: "Projects" });
 		</section>
 
 		<section aria-labelledby="mine" class="block">
-			<header class="block-head repo-head">
-				<div class="repo-heading">
-					<h2 id="mine">My repositories</h2>
-					<span class="block-note">{{ active.length }}</span>
-				</div>
-				<fieldset class="repo-sort">
-					<legend>Sort by</legend>
-					<label>
-						<input id="sort-stars" checked name="repo-sort" type="radio" />
-						Stars
-					</label>
-					<label>
-						<input id="sort-updated" name="repo-sort" type="radio" />
-						Last updated
-					</label>
-				</fieldset>
+			<header class="block-head">
+				<h2 id="mine">My repositories</h2>
+				<span class="block-note">{{ scored.length }}</span>
 			</header>
-			<ol class="repo-table sortable">
-				<li
-					v-for="(project, index) in active"
-					:key="project.url"
-					:style="{
-						'--by-stars': starRank.get(project.url),
-						'--by-updated': index,
-					}"
-				>
-					<a class="repo-name" :href="project.url" target="_blank">
-						{{ project.name }}
-					</a>
-					<span class="repo-description">{{ project.description }}</span>
-					<span class="repo-language">
-						<template v-if="project.language">
-							<span
-								class="swatch"
-								:style="{
-									background: project.language.color ?? 'var(--border)',
-								}"
-							/>
-							{{ project.language.name }}
-						</template>
-					</span>
-					<span class="repo-stars">
-						<template v-if="project.stars">
-							<Icon name="star-line" />
-							{{ formatCompact(project.stars) }}
-						</template>
-					</span>
-					<time class="repo-date" :datetime="project.pushedAt">
-						{{ formatDate(project.pushedAt) }}
-					</time>
-				</li>
-			</ol>
+			<RepoTable :projects="featured" />
+			<details v-if="more.length > 0" class="repo-more">
+				<summary>{{ more.length }} more repositories</summary>
+				<RepoTable :projects="more" />
+			</details>
 		</section>
 
 		<section
@@ -121,47 +101,6 @@ useHead({ title: "Projects" });
 					<ProjectCard :project="project" show-owner />
 				</li>
 			</ul>
-		</section>
-
-		<section
-			v-if="archived.length > 0"
-			aria-labelledby="archived"
-			class="block"
-		>
-			<details class="archived">
-				<summary>
-					<h2 id="archived">Archived</h2>
-					<span class="block-note">{{ archived.length }}</span>
-				</summary>
-				<ol class="repo-table">
-					<li v-for="project in archived" :key="project.url">
-						<a class="repo-name" :href="project.url" target="_blank">
-							{{ project.name }}
-						</a>
-						<span class="repo-description">{{ project.description }}</span>
-						<span class="repo-language">
-							<template v-if="project.language">
-								<span
-									class="swatch"
-									:style="{
-										background: project.language.color ?? 'var(--border)',
-									}"
-								/>
-								{{ project.language.name }}
-							</template>
-						</span>
-						<span class="repo-stars">
-							<template v-if="project.stars">
-								<Icon name="star-line" />
-								{{ formatCompact(project.stars) }}
-							</template>
-						</span>
-						<time class="repo-date" :datetime="project.pushedAt">
-							{{ formatDate(project.pushedAt) }}
-						</time>
-					</li>
-				</ol>
-			</details>
 		</section>
 	</main>
 </template>

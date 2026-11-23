@@ -49,8 +49,6 @@ export interface HotSpot {
 	language: Language | null;
 	commits: number;
 	pullRequests: number;
-	/** Commits per week, oldest first, covering the whole window. */
-	weeks: number[];
 }
 
 export interface Project {
@@ -156,7 +154,7 @@ export async function fetchPosts(limit: number): Promise<Post[]> {
 // blog.mk1.io blocks requests from CI runners, so read the page source from
 // the blog repository instead of the rendered HTML.
 const FRIENDS_SOURCE =
-	"https://raw.githubusercontent.com/so1ve/blog.mk1.io/main/pages/03-links.md";
+	"https://raw.githubusercontent.com/so1ve/blog.mk1.io/main/pages/02-links.md";
 
 export async function fetchFriends(): Promise<Friend[]> {
 	const markdown = await fetchText(FRIENDS_SOURCE);
@@ -236,7 +234,7 @@ const HOT_SPOTS_QUERY = `
 const DAY = 24 * 60 * 60 * 1000;
 
 // Repositories that received the most commits and pull requests over the last
-// `weeks` weeks, each with a per-week commit count.
+// `weeks` weeks.
 export async function fetchHotSpots(
 	weeks: number,
 	limit: number,
@@ -249,11 +247,6 @@ export async function fetchHotSpots(
 		to: to.toISOString(),
 	});
 	const collection = data.user.contributionsCollection;
-	const weekOf = (date: string) =>
-		Math.min(
-			weeks - 1,
-			Math.floor((new Date(date).getTime() - from.getTime()) / (7 * DAY)),
-		);
 
 	const spots = new Map<string, HotSpot>();
 	function spotFor(repository: any) {
@@ -265,7 +258,6 @@ export async function fetchHotSpots(
 				language: repository.primaryLanguage,
 				commits: 0,
 				pullRequests: 0,
-				weeks: Array.from({ length: weeks }, () => 0),
 			};
 			spots.set(spot.repo, spot);
 		}
@@ -278,9 +270,8 @@ export async function fetchHotSpots(
 		contributions,
 	} of collection.commitContributionsByRepository) {
 		const spot = spotFor(repository);
-		for (const { occurredAt, commitCount } of contributions.nodes) {
+		for (const { commitCount } of contributions.nodes) {
 			spot.commits += commitCount;
-			spot.weeks[weekOf(occurredAt)]! += commitCount;
 		}
 	}
 	for (const {

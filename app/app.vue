@@ -20,16 +20,7 @@ const pages = [
 
 <template>
 	<header class="site-head">
-		<NuxtLink aria-label="Ray, home" class="site-name" to="/">
-			<img
-				alt=""
-				class="site-avatar"
-				height="28"
-				:src="avatar(56)"
-				width="28"
-			/>
-			<span>Ray</span>
-		</NuxtLink>
+		<NuxtLink aria-label="Ray, home" class="site-name" to="/">Ray</NuxtLink>
 		<nav aria-label="Pages" class="site-nav">
 			<NuxtLink v-for="page in pages" :key="page.to" :to="page.to">
 				{{ page.label }}

@@ -13,7 +13,7 @@ useHead({ title: "Friends" });
 		<header class="page-head">
 			<h1>Friends</h1>
 			<p class="lede">
-				Sites by people I know, in name order. Want to be listed?
+				Sites by people I know.
 				<a :href="`${BLOG_URL}/links.html`" target="_blank">Exchange links</a>
 				on my blog.
 			</p>

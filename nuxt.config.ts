@@ -34,12 +34,12 @@ export default defineNuxtConfig({
 				{ charset: "utf-8" },
 				{
 					name: "theme-color",
-					content: "#f6f4ee",
+					content: "#ffffff",
 					media: "(prefers-color-scheme: light)",
 				},
 				{
 					name: "theme-color",
-					content: "#141413",
+					content: "#0f1115",
 					media: "(prefers-color-scheme: dark)",
 				},
 				{ name: "description", content: description },

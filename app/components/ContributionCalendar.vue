@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ContributionDay } from "../feeds";
 
-const props = defineProps<{ days: ContributionDay[] }>();
+const props = defineProps<{ days: ContributionDay[]; moreTo?: string }>();
 
 // Calendar columns start on Sunday, matching GitHub's own layout.
 const weeks: ContributionDay[][] = [];
@@ -73,8 +73,14 @@ const monthLabels = weeks.flatMap((week, index) => {
 		</div>
 		<figcaption id="calendar-caption">
 			<span class="calendar-summary">
-				{{ total.toLocaleString("en") }} contributions on {{ activeDays }} days
-				in the last year
+				<span>
+					{{ total.toLocaleString("en") }} contributions on {{ activeDays }}
+					days in the last year
+				</span>
+				<NuxtLink v-if="moreTo" class="calendar-more" :to="moreTo">
+					Activity
+					<Icon name="arrow-right-line" />
+				</NuxtLink>
 			</span>
 			<span aria-hidden="true" class="legend">
 				Less

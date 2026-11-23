@@ -46,10 +46,17 @@ async function loadSiteData() {
 }
 
 export async function useSiteData() {
-	const { data } = await useAsyncData(
-		"site",
-		() => (siteData ??= loadSiteData()),
-	);
+	const { data, error } = await useAsyncData("site", () => {
+		siteData ??= loadSiteData().catch((cause) => {
+			siteData = undefined;
+			throw cause;
+		});
+
+		return siteData;
+	});
+	if (error.value) {
+		throw error.value;
+	}
 
 	return data.value!;
 }
