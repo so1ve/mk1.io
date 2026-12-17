@@ -2350,16 +2350,23 @@ body {
 	stroke-linejoin: round;
 }
 
-.icon-sun {
+.icon-system,
+.icon-sun,
+.icon-moon {
 	display: none;
 }
 
-:root[data-theme="dark"] .icon-sun {
+:root[data-theme-mode="system"] .icon-system,
+:root:not([data-theme-mode]) .icon-system {
 	display: block;
 }
 
-:root[data-theme="dark"] .icon-moon {
-	display: none;
+:root[data-theme-mode="light"] .icon-sun {
+	display: block;
+}
+
+:root[data-theme-mode="dark"] .icon-moon {
+	display: block;
 }
 
 /* =====================================================================

@@ -198,18 +198,78 @@ export function renderCoverField() {
 	}
 }
 
-function initChrome() {
-	const currentTheme = (): "light" | "dark" =>
-		document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+type ThemeMode = "system" | "light" | "dark";
 
-	function applyTheme(theme: "light" | "dark") {
-		document.documentElement.dataset.theme = theme;
-		try {
-			localStorage.setItem("mk-theme", theme);
-		} catch {}
-		renderCoverField();
-		window.dispatchEvent(new CustomEvent("mk-theme-change", { detail: theme }));
+const THEME_LABELS: Record<ThemeMode, string> = {
+	system: "System",
+	light: "Light",
+	dark: "Dark",
+};
+
+function initChrome() {
+	const darkMq = window.matchMedia("(prefers-color-scheme: dark)");
+
+	const systemTheme = (): "light" | "dark" =>
+		darkMq.matches ? "dark" : "light";
+
+	function currentThemeMode(): ThemeMode {
+		const raw = document.documentElement.dataset.themeMode;
+
+		return raw === "light" || raw === "dark" ? raw : "system";
 	}
+
+	function nextThemeMode(mode: ThemeMode): ThemeMode {
+		const sys = systemTheme();
+		const opp: "light" | "dark" = sys === "dark" ? "light" : "dark";
+		if (mode === "system") {
+			return opp;
+		}
+		if (mode === opp) {
+			return sys;
+		}
+
+		return "system";
+	}
+
+	function syncThemeButton() {
+		const btn = document.querySelector<HTMLButtonElement>("#util-theme");
+		if (!btn) {
+			return;
+		}
+		const mode = currentThemeMode();
+		const next = nextThemeMode(mode);
+		const label = `Theme: ${THEME_LABELS[mode]} (click for ${THEME_LABELS[next]})`;
+		btn.title = label;
+		btn.setAttribute("aria-label", label);
+	}
+
+	function applyThemeMode(mode: ThemeMode, persist = true) {
+		const resolved = mode === "system" ? systemTheme() : mode;
+		document.documentElement.dataset.themeMode = mode;
+		document.documentElement.dataset.theme = resolved;
+		if (persist) {
+			try {
+				if (mode === "system") {
+					localStorage.removeItem("mk-theme");
+				} else {
+					localStorage.setItem("mk-theme", mode);
+				}
+			} catch {}
+		}
+		syncThemeButton();
+		renderCoverField();
+		window.dispatchEvent(
+			new CustomEvent("mk-theme-change", { detail: resolved }),
+		);
+	}
+
+	darkMq.addEventListener("change", () => {
+		if (currentThemeMode() === "system") {
+			applyThemeMode("system", false);
+		} else {
+			syncThemeButton();
+		}
+	});
 
 	function clearNotesRailNames(root: ParentNode = document) {
 		for (const el of root.querySelectorAll<HTMLElement>("[data-notes-rail]")) {
@@ -247,6 +307,8 @@ function initChrome() {
 		const event = rawEvent as TransitionBeforeSwapEvent;
 		event.newDocument.documentElement.dataset.theme =
 			document.documentElement.dataset.theme ?? "light";
+		event.newDocument.documentElement.dataset.themeMode =
+			document.documentElement.dataset.themeMode ?? "system";
 
 		if (pendingNotesRail) {
 			const nextRail =
@@ -295,6 +357,7 @@ function initChrome() {
 		pendingNotesRail = false;
 		clearNotesRailNames();
 		renderCoverField();
+		syncThemeButton();
 		syncMarginUtils();
 	});
 
@@ -309,7 +372,7 @@ function initChrome() {
 	});
 
 	document.querySelector("#util-theme")?.addEventListener("click", () => {
-		applyTheme(currentTheme() === "dark" ? "light" : "dark");
+		applyThemeMode(nextThemeMode(currentThemeMode()));
 	});
 
 	document.querySelector("#util-top")?.addEventListener("click", () => {
