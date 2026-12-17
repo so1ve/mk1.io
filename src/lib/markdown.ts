@@ -192,6 +192,31 @@ export const rehypeSidenotes = () => (tree: HastRoot) => {
 	}
 };
 
+/**
+ * Wraps Markdown tables in a horizontally scrollable container so wide tables
+ * never push narrow viewports past the viewport width.
+ */
+export const rehypeTableWrap = () => (tree: HastRoot) => {
+	visit(tree, "element", (node: Element, index, parent) => {
+		if (node.tagName !== "table" || index === undefined || !parent) {
+			return;
+		}
+		if (
+			parent.type === "element" &&
+			Array.isArray(parent.properties?.className) &&
+			parent.properties.className.includes("table-wrap")
+		) {
+			return;
+		}
+		parent.children[index] = {
+			type: "element",
+			tagName: "div",
+			properties: { className: ["table-wrap"] },
+			children: [node],
+		};
+	});
+};
+
 interface FenceMeta {
 	title?: string;
 }

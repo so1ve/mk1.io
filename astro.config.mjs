@@ -4,6 +4,7 @@ import { defineConfig } from "astro/config";
 
 import {
 	rehypeSidenotes,
+	rehypeTableWrap,
 	remarkDevices,
 	shikiCodeFrame,
 } from "./src/lib/markdown";
@@ -21,7 +22,7 @@ export default defineConfig({
 	markdown: {
 		processor: unified({
 			remarkPlugins: [remarkDevices],
-			rehypePlugins: [rehypeSidenotes],
+			rehypePlugins: [rehypeSidenotes, rehypeTableWrap],
 		}),
 		shikiConfig: {
 			themes: {

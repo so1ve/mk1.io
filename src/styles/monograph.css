@@ -155,6 +155,7 @@ body {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 }
 
 .mk-main > .paper-plate:last-child {
@@ -163,6 +164,7 @@ body {
 
 .paper-plate {
 	position: relative;
+	min-width: 0;
 	background-color: var(--paper);
 	background-image: var(--paper-grain);
 	background-size: 256px 256px;
@@ -1413,10 +1415,12 @@ body {
 }
 
 .note-body {
+	min-width: 0;
 	color: var(--ink-body);
 	font-family: var(--font-serif);
 	font-size: 0.96875rem;
 	line-height: 1.84;
+	overflow-wrap: break-word;
 }
 
 .note-body p {
@@ -1433,6 +1437,7 @@ body {
 	text-decoration-color: var(--link-line);
 	text-underline-offset: 0.24em;
 	text-decoration-thickness: 1px;
+	overflow-wrap: anywhere;
 }
 
 .note-body a:not(.note-quote-src):not(.note-ref):hover {
@@ -1446,6 +1451,9 @@ body {
 	color: var(--ink-strong);
 	font-family: var(--font-mono);
 	font-size: 0.82em;
+	overflow-wrap: anywhere;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
 }
 
 .note-media {
@@ -1715,6 +1723,7 @@ body {
 	font-weight: 600;
 	line-height: 1.32;
 	letter-spacing: -0.015em;
+	overflow-wrap: break-word;
 }
 
 .article-lead {
@@ -1723,6 +1732,7 @@ body {
 	font-family: var(--font-serif);
 	font-size: 1rem;
 	line-height: 1.78;
+	overflow-wrap: break-word;
 }
 
 .article-lead code {
@@ -1732,6 +1742,9 @@ body {
 	color: var(--ink-strong);
 	font-family: var(--font-mono);
 	font-size: 0.84em;
+	overflow-wrap: anywhere;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
 }
 
 .repost-banner {
@@ -1742,6 +1755,7 @@ body {
 	color: var(--ink-muted);
 	font-size: 0.875rem;
 	line-height: 1.65;
+	overflow-wrap: anywhere;
 }
 
 .repost-banner a {
@@ -1761,10 +1775,12 @@ body {
 
 .prose {
 	position: relative;
+	min-width: 0;
 	font-family: var(--font-serif);
 	font-size: 1.03125rem;
 	line-height: 1.96;
 	color: var(--ink-body);
+	overflow-wrap: break-word;
 }
 
 .prose > :first-child {
@@ -1809,6 +1825,7 @@ body {
 	text-decoration-color: var(--link-line);
 	text-underline-offset: 0.24em;
 	text-decoration-thickness: 1px;
+	overflow-wrap: anywhere;
 }
 
 .prose a:hover {
@@ -1877,6 +1894,18 @@ body {
 	font: 400 0.8em/1 var(--font-mono);
 }
 
+.prose .table-wrap {
+	max-width: 100%;
+	margin: 1.6em 0;
+	overflow-x: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.prose .table-wrap > table {
+	margin: 0;
+}
+
 .prose table {
 	width: 100%;
 	margin: 1.6em 0;
@@ -1906,6 +1935,9 @@ body {
 	color: var(--ink-strong);
 	font-family: var(--font-mono);
 	font-size: 0.82em;
+	overflow-wrap: anywhere;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
 }
 
 /* Device cards rendered from ```devices blocks inside articles */
