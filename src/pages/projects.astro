@@ -1,16 +1,30 @@
 ---
 import ExhibitCard from "../components/ExhibitCard.astro";
 import PageHeader from "../components/PageHeader.astro";
-import { OTHER_WORK } from "../data/projects";
+import {
+	FEATURED_PROJECTS,
+	type FeaturedProject,
+	OTHER_WORK,
+	type ProjectCategory,
+} from "../data/projects";
 import { SITE } from "../data/site";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
+const countByCat = (cat: ProjectCategory) =>
+	FEATURED_PROJECTS.filter((p) => p.category === cat).length;
+
 const PROJECT_FILTERS = [
-	{ key: "All", label: "All", count: 5 },
-	{ key: "wayland", label: "Wayland", count: 2 },
-	{ key: "vue", label: "Vue", count: 1 },
-	{ key: "tooling", label: "Tooling", count: 2 },
+	{ key: "All", label: "All", count: FEATURED_PROJECTS.length },
+	{ key: "wayland", label: "Wayland", count: countByCat("wayland") },
+	{ key: "vue", label: "Vue", count: countByCat("vue") },
+	{ key: "tooling", label: "Tooling", count: countByCat("tooling") },
 ] as const;
+
+const featuredById = new Map<FeaturedProject["id"], FeaturedProject>(
+	FEATURED_PROJECTS.map((p) => [p.id, p]),
+);
+const projectOf = (id: FeaturedProject["id"]): FeaturedProject =>
+	featuredById.get(id)!;
 
 const volarSfcHtml = [
 	'<span class="volar-file">App.vue</span>',
@@ -64,16 +78,7 @@ const volarTsHtml = [
 		</nav>
 
 		<div class="exhibit-grid" id="exhibit-grid">
-			<ExhibitCard
-				owner="so1ve"
-				name="latchshot"
-				description="Window-aware screenshot tool for Wayland."
-				language="Rust"
-				category="wayland"
-				githubUrl="https://github.com/so1ve/latchshot"
-				postUrl="/posts/latchshot"
-				wide
-			>
+			<ExhibitCard project={projectOf("latchshot")}>
 				<div class="toy-stage latch-wrap">
 					<div
 						class="latch-stage"
@@ -133,15 +138,7 @@ const volarTsHtml = [
 				</div>
 			</ExhibitCard>
 
-			<ExhibitCard
-				owner="vuejs"
-				name="language-tools"
-				description="Vue SFC language tooling based on Volar.js."
-				language="TypeScript"
-				category="vue"
-				githubUrl="https://github.com/vuejs/language-tools"
-				postUrl="/posts/1-develop-and-basics"
-			>
+			<ExhibitCard project={projectOf("language-tools")}>
 				<div class="toy-stage" id="toy-volar">
 					<div class="volar-split">
 						<div class="volar-pane" set:html={volarSfcHtml} />
@@ -153,15 +150,7 @@ const volarTsHtml = [
 				</div>
 			</ExhibitCard>
 
-			<ExhibitCard
-				owner="clercjs"
-				name="clerc"
-				description="Type-safe CLI library for TypeScript."
-				language="TypeScript"
-				category="tooling"
-				githubUrl="https://github.com/clercjs/clerc"
-				postUrl="/posts/hey-clerc"
-			>
+			<ExhibitCard project={projectOf("clerc")}>
 				<div class="toy-stage" id="toy-clerc">
 					<div class="clerc-cmd">
 						<span>$ clerc build</span>
@@ -197,14 +186,43 @@ const volarTsHtml = [
 				</div>
 			</ExhibitCard>
 
-			<ExhibitCard
-				owner="so1ve"
-				name="relvi"
-				description="Focused Wayland launcher in Rust."
-				language="Rust"
-				category="wayland"
-				githubUrl="https://github.com/so1ve/relvi"
-			>
+			<ExhibitCard project={projectOf("limn")}>
+				<div class="toy-stage limn-wrap" id="toy-limn">
+					<div class="clerc-cmd limn-langs">
+						<button
+							class="clerc-flag"
+							data-limn-lang="ts"
+							aria-pressed="true"
+							type="button"
+						>
+							ts
+						</button>
+						<button
+							class="clerc-flag"
+							data-limn-lang="rust"
+							aria-pressed="false"
+							type="button"
+						>
+							rust
+						</button>
+						<button
+							class="clerc-flag"
+							data-limn-lang="nix"
+							aria-pressed="false"
+							type="button"
+						>
+							nix
+						</button>
+					</div>
+					<div class="limn-code" id="limn-code"></div>
+					<div class="toy-footbar">
+						<span id="limn-token">keyword / "export"</span>
+						<span id="limn-meta">sync / 0 deps</span>
+					</div>
+				</div>
+			</ExhibitCard>
+
+			<ExhibitCard project={projectOf("relvi")}>
 				<div class="toy-stage" id="toy-relvi">
 					<div class="relvi-bar">
 						<span class="relvi-prompt">&gt;</span>
@@ -221,15 +239,7 @@ const volarTsHtml = [
 				</div>
 			</ExhibitCard>
 
-			<ExhibitCard
-				owner="so1ve"
-				name="firn"
-				description="Nix binary cache backed by GHCR and D1."
-				language="TypeScript"
-				category="tooling"
-				githubUrl="https://github.com/so1ve/firn"
-				postUrl="/posts/firn"
-			>
+			<ExhibitCard project={projectOf("firn")}>
 				<div class="toy-stage" id="toy-firn">
 					<div class="firn-nodes">
 						<div class="firn-node" data-fstep="0">

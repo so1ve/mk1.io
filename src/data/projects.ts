@@ -1,3 +1,99 @@
+export type ProjectCategory = "wayland" | "vue" | "tooling";
+
+export interface FeaturedProject {
+	id: "latchshot" | "language-tools" | "clerc" | "limn" | "relvi" | "firn";
+	owner: string;
+	name: string;
+	description: string;
+	language: string;
+	category: ProjectCategory;
+	url: string;
+	postUrl?: string;
+	wide?: boolean;
+	stars: number;
+	forks: number;
+}
+
+/**
+ * Single source of truth for featured projects shown on both `/` and `/projects`.
+ * In CI / production builds with GITHUB_TOKEN, live stars/forks refresh at build time.
+ */
+export const FEATURED_PROJECTS: FeaturedProject[] = [
+	{
+		id: "latchshot",
+		owner: "so1ve",
+		name: "latchshot",
+		description: "Window-aware screenshot tool for Wayland.",
+		language: "Rust",
+		category: "wayland",
+		url: "https://github.com/so1ve/latchshot",
+		postUrl: "/posts/latchshot",
+		wide: true,
+		stars: 12,
+		forks: 1,
+	},
+	{
+		id: "language-tools",
+		owner: "vuejs",
+		name: "language-tools",
+		description: "Vue SFC language tooling based on Volar.js.",
+		language: "TypeScript",
+		category: "vue",
+		url: "https://github.com/vuejs/language-tools",
+		postUrl: "/posts/1-develop-and-basics",
+		stars: 6768,
+		forks: 605,
+	},
+	{
+		id: "clerc",
+		owner: "clercjs",
+		name: "clerc",
+		description: "Type-safe CLI library for TypeScript.",
+		language: "TypeScript",
+		category: "tooling",
+		url: "https://github.com/clercjs/clerc",
+		postUrl: "/posts/hey-clerc",
+		stars: 226,
+		forks: 3,
+	},
+	{
+		id: "limn",
+		owner: "ekesti",
+		name: "limn",
+		description:
+			"Fast, zero-dependency, synchronous lexical syntax highlighter.",
+		language: "TypeScript",
+		category: "tooling",
+		url: "https://github.com/ekesti/limn",
+		wide: true,
+		stars: 102,
+		forks: 4,
+	},
+	{
+		id: "relvi",
+		owner: "so1ve",
+		name: "relvi",
+		description: "Focused Wayland launcher in Rust.",
+		language: "Rust",
+		category: "wayland",
+		url: "https://github.com/so1ve/relvi",
+		stars: 3,
+		forks: 1,
+	},
+	{
+		id: "firn",
+		owner: "so1ve",
+		name: "firn",
+		description: "Nix binary cache backed by GHCR and D1.",
+		language: "TypeScript",
+		category: "tooling",
+		url: "https://github.com/so1ve/firn",
+		postUrl: "/posts/firn",
+		stars: 6,
+		forks: 0,
+	},
+];
+
 export interface ShelfItem {
 	name: string;
 	tag: string;
@@ -35,82 +131,5 @@ export const OTHER_WORK: ShelfItem[] = [
 		tag: "Neovim",
 		note: "Subtle HUD displaying textobjects available around the cursor.",
 		url: "https://github.com/so1ve/textobject-hud.nvim",
-	},
-	{
-		name: "so1ve/limn",
-		tag: "Tooling",
-		note: "An experimental syntax highlighter exploring a lighter tokenization pipeline.",
-		url: "https://github.com/so1ve/limn",
-	},
-];
-
-export interface FallbackPinnedProject {
-	owner: string;
-	name: string;
-	description: string;
-	language: string;
-	stars: number;
-	forks: number;
-	url: string;
-}
-
-/**
- * Fallback data when building locally without GITHUB_TOKEN.
- * In CI / production builds with GITHUB_TOKEN, live GitHub pinned repos replace this.
- */
-export const FALLBACK_PINNED: FallbackPinnedProject[] = [
-	{
-		owner: "vuejs",
-		name: "language-tools",
-		description: "High-performance Vue language tooling based on Volar.js.",
-		language: "TypeScript",
-		stars: 6800,
-		forks: 589,
-		url: "https://github.com/vuejs/language-tools",
-	},
-	{
-		owner: "vue-vine",
-		name: "vue-vine",
-		description: "Another style of writing Vue components.",
-		language: "TypeScript",
-		stars: 1400,
-		forks: 66,
-		url: "https://github.com/vue-vine/vue-vine",
-	},
-	{
-		owner: "clercjs",
-		name: "clerc",
-		description: "Full-featured CLI library for TypeScript.",
-		language: "TypeScript",
-		stars: 226,
-		forks: 3,
-		url: "https://github.com/clercjs/clerc",
-	},
-	{
-		owner: "so1ve",
-		name: "vue.ts",
-		description: "Enhanced TypeScript support for Vue.js.",
-		language: "TypeScript",
-		stars: 112,
-		forks: 5,
-		url: "https://github.com/so1ve/vue.ts",
-	},
-	{
-		owner: "so1ve",
-		name: "latchshot",
-		description: "Window-aware screenshot tool for Wayland.",
-		language: "Rust",
-		stars: 11,
-		forks: 1,
-		url: "https://github.com/so1ve/latchshot",
-	},
-	{
-		owner: "so1ve",
-		name: "relvi",
-		description: "A focused launcher for Wayland.",
-		language: "Rust",
-		stars: 3,
-		forks: 1,
-		url: "https://github.com/so1ve/relvi",
 	},
 ];

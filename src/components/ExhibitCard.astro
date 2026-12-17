@@ -1,55 +1,48 @@
 ---
+import type { FeaturedProject } from "../data/projects";
 import { languageIconSvg } from "../lib/lang-icons";
 
 export interface Props {
-	owner: string;
-	name: string;
-	description: string;
-	language: string;
-	category: string;
-	githubUrl: string;
-	postUrl?: string;
-	wide?: boolean;
+	project: FeaturedProject;
 }
 
-const {
-	owner,
-	name,
-	description,
-	language,
-	category,
-	githubUrl,
-	postUrl,
-	wide = false,
-} = Astro.props;
-
-const langIcon = languageIconSvg(language);
+const { project } = Astro.props;
+const langIcon = languageIconSvg(project.language);
 ---
 
-<article class:list={["exhibit-card", wide && "is-wide"]} data-pcat={category}>
+<article
+	class:list={["exhibit-card", project.wide && "is-wide"]}
+	data-pcat={project.category}
+	data-wide={project.wide ? "true" : undefined}
+>
 	<slot />
 	<div class="exhibit-info">
 		<div>
 			<h2 class="exhibit-title">
-				<span class="exhibit-owner">{owner}/</span>{name}
+				<span class="exhibit-owner">{project.owner}/</span>{project.name}
 			</h2>
-			<p class="exhibit-desc">{description}</p>
+			<p class="exhibit-desc">{project.description}</p>
 		</div>
 		<div class="exhibit-foot">
 			<div class="proj-meta">
 				<span class="proj-meta-item proj-meta-lang">
-					<Fragment set:html={langIcon} />{language}
+					<Fragment set:html={langIcon} />{project.language}
 				</span>
 			</div>
 			<div class="exhibit-actions">
 				{
-					postUrl && (
-						<a class="exhibit-link" href={postUrl}>
+					project.postUrl && (
+						<a class="exhibit-link" href={project.postUrl}>
 							Read post →
 						</a>
 					)
 				}
-				<a class="exhibit-link" href={githubUrl} target="_blank" rel="noopener">
+				<a
+					class="exhibit-link"
+					href={project.url}
+					target="_blank"
+					rel="noopener"
+				>
 					GitHub ↗
 				</a>
 			</div>

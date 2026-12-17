@@ -89,24 +89,45 @@ const categoryMeta = Object.fromEntries(
 									data-cat={post.category}
 									data-sub={post.subcategory ?? ""}
 								>
-									<div class="post-entry">
-										<a class="post-entry-btn" href={post.url}>
-											<div class="post-entry-top">
-												<h2 class="post-entry-title">{post.title}</h2>
-												<span class="post-entry-date">
-													{formatShortDate(post.published)}
-												</span>
-											</div>
-											{post.excerpt && (
-												<p class="post-entry-excerpt">{post.excerpt}</p>
-											)}
-											<span class="post-entry-cat">
-												{post.subcategory
-													? `${post.category} / ${post.subcategory}`
-													: post.category}
+									<article class="post-entry">
+										<div class="post-entry-top">
+											<h2 class="post-entry-title">
+												<a class="entry-stretch" href={post.url}>
+													{post.title}
+												</a>
+											</h2>
+											<span class="post-entry-date">
+												{formatShortDate(post.published)}
 											</span>
-										</a>
-									</div>
+										</div>
+										{post.excerpt && (
+											<p class="post-entry-excerpt">{post.excerpt}</p>
+										)}
+										<div class="post-entry-cat">
+											<button
+												class="post-entry-cat-link"
+												type="button"
+												data-filter-cat={post.category}
+											>
+												{post.category}
+											</button>
+											{post.subcategory && (
+												<>
+													<span class="cat-sep" aria-hidden="true">
+														/
+													</span>
+													<button
+														class="post-entry-cat-link"
+														type="button"
+														data-filter-cat={post.category}
+														data-filter-sub={post.subcategory}
+													>
+														{post.subcategory}
+													</button>
+												</>
+											)}
+										</div>
+									</article>
 								</li>
 							))}
 						</ol>
@@ -300,17 +321,38 @@ const categoryMeta = Object.fromEntries(
 			applyFilter(true, true);
 		});
 
-		subRowEl.addEventListener("click", (event) => {
-			const btn = (
-				event.target as HTMLElement | null
-			)?.closest<HTMLButtonElement>("[data-sub]");
-			if (!btn) {
-				return;
-			}
-			const val = btn.dataset.sub ?? "";
-			activeSub = !val || activeSub === val ? null : val;
-			applyFilter(true, true);
-		});
+		subRowEl.addEventListener(
+			"click",
+			(event) => {
+				const btn = (
+					event.target as HTMLElement | null
+				)?.closest<HTMLButtonElement>("[data-sub]");
+				if (!btn) {
+					return;
+				}
+				const val = btn.dataset.sub ?? "";
+				activeSub = !val || activeSub === val ? null : val;
+				applyFilter(true, true);
+			},
+			{ signal },
+		);
+
+		groupsRoot.addEventListener(
+			"click",
+			(event) => {
+				const btn = (
+					event.target as HTMLElement | null
+				)?.closest<HTMLButtonElement>("[data-filter-cat]");
+				const cat = btn?.dataset.filterCat;
+				if (!cat || !tree[cat]) {
+					return;
+				}
+				activeCat = cat;
+				activeSub = btn.dataset.filterSub ?? null;
+				applyFilter(true, true);
+			},
+			{ signal },
+		);
 
 		window.addEventListener(
 			"resize",

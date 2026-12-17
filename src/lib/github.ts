@@ -1,4 +1,5 @@
-import { FALLBACK_PINNED } from "../data/projects";
+import type { FeaturedProject } from "../data/projects";
+import { FEATURED_PROJECTS } from "../data/projects";
 import { SITE } from "../data/site";
 
 export interface ContributionDay {
@@ -7,15 +8,7 @@ export interface ContributionDay {
 	level: number;
 }
 
-export interface PinnedProject {
-	owner: string;
-	name: string;
-	description: string;
-	language: string | null;
-	stars: number;
-	forks: number;
-	url: string;
-}
+export type PinnedProject = FeaturedProject;
 
 const GITHUB_GRAPHQL = "https://api.github.com/graphql";
 const USER_AGENT = "mk1.io-astro-build";
@@ -143,70 +136,49 @@ export function fetchContributions(): Promise<ContributionDay[]> {
 	return cachedContributions;
 }
 
-const PINNED_QUERY = `
-query ($login: String!) {
-  user(login: $login) {
-    pinnedItems(first: 6, types: REPOSITORY) {
-      nodes {
-        ... on Repository {
-          name
-          owner { login }
-          description
-          url
-          stargazerCount
-          forkCount
-          primaryLanguage { name }
-        }
-      }
-    }
-  }
-}
-`;
-
-interface RawPinnedRepo {
-	name: string;
-	owner: { login: string };
-	description: string | null;
-	url: string;
+interface RawRepoStats {
 	stargazerCount: number;
 	forkCount: number;
-	primaryLanguage: { name: string } | null;
 }
 
-let cachedPinned: Promise<PinnedProject[]> | undefined;
+let cachedFeatured: Promise<FeaturedProject[]> | undefined;
 
-export function fetchPinnedProjects(): Promise<PinnedProject[]> {
-	cachedPinned ??= (async () => {
+export function fetchFeaturedProjects(): Promise<FeaturedProject[]> {
+	cachedFeatured ??= (async () => {
 		const token = getToken();
 		if (!token) {
-			return FALLBACK_PINNED;
+			return FEATURED_PROJECTS;
 		}
+		const fields = FEATURED_PROJECTS.map(
+			(p, i) =>
+				`r${i}: repository(owner: ${JSON.stringify(p.owner)}, name: ${JSON.stringify(p.name)}) { stargazerCount forkCount }`,
+		).join("\n");
 		try {
-			const data = await githubGraphql<{
-				user: { pinnedItems: { nodes: (RawPinnedRepo | null)[] } };
-			}>(PINNED_QUERY, { login: SITE.githubUser }, token);
+			const data = await githubGraphql<Record<string, RawRepoStats | null>>(
+				`query {\n${fields}\n}`,
+				{},
+				token,
+			);
 
-			const repos = data.user.pinnedItems.nodes
-				.filter((r): r is RawPinnedRepo => r !== null)
-				.map((r) => ({
-					owner: r.owner.login,
-					name: r.name,
-					description: r.description ?? "",
-					language: r.primaryLanguage?.name ?? null,
-					stars: r.stargazerCount,
-					forks: r.forkCount,
-					url: r.url,
-				}));
+			return FEATURED_PROJECTS.map((project, i) => {
+				const stats = data[`r${i}`];
 
-			return repos.length > 0 ? repos : FALLBACK_PINNED;
+				return stats
+					? {
+							...project,
+							stars: stats.stargazerCount,
+							forks: stats.forkCount,
+						}
+					: project;
+			});
 		} catch (error) {
 			if (process.env.CI) {
 				throw error;
 			}
 
-			return FALLBACK_PINNED;
+			return FEATURED_PROJECTS;
 		}
 	})();
 
-	return cachedPinned;
+	return cachedFeatured;
 }

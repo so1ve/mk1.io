@@ -5,17 +5,22 @@ import SocialLinks from "../components/SocialLinks.astro";
 import { SITE } from "../data/site";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { formatDate } from "../lib/format";
-import { fetchContributions, fetchPinnedProjects } from "../lib/github";
+import { fetchContributions, fetchFeaturedProjects } from "../lib/github";
 import { getPublishedPosts } from "../lib/posts";
 
-const [contributions, pinned, posts] = await Promise.all([
+const [contributions, featuredProjects, posts] = await Promise.all([
 	fetchContributions(),
-	fetchPinnedProjects(),
+	fetchFeaturedProjects(),
 	getPublishedPosts(),
 ]);
 
 const leadPost = posts[0];
 const recentPosts = posts.slice(1, 6);
+
+const categoryHref = (category: string, subcategory?: string | null): string =>
+	subcategory
+		? `/writing?cat=${encodeURIComponent(category)}&sub=${encodeURIComponent(subcategory)}`
+		: `/writing?cat=${encodeURIComponent(category)}`;
 ---
 
 <BaseLayout activeNav="home">
@@ -56,18 +61,38 @@ const recentPosts = posts.slice(1, 6);
 
 			{
 				leadPost && (
-					<a class="lead-entry" href={leadPost.url}>
+					<article class="lead-entry">
 						<div class="lead-meta">
 							<span>{formatDate(leadPost.published)}</span>
-							<span class="cat">
-								{leadPost.subcategory
-									? `${leadPost.category} / ${leadPost.subcategory}`
-									: leadPost.category}
+							<span class="lead-cats">
+								<a class="cat" href={categoryHref(leadPost.category)}>
+									{leadPost.category}
+								</a>
+								{leadPost.subcategory && (
+									<>
+										<span class="cat-sep" aria-hidden="true">
+											/
+										</span>
+										<a
+											class="cat"
+											href={categoryHref(
+												leadPost.category,
+												leadPost.subcategory,
+											)}
+										>
+											{leadPost.subcategory}
+										</a>
+									</>
+								)}
 							</span>
 						</div>
-						<h3 class="lead-title">{leadPost.title}</h3>
+						<h3 class="lead-title">
+							<a class="entry-stretch" href={leadPost.url}>
+								{leadPost.title}
+							</a>
+						</h3>
 						{leadPost.excerpt && <p class="lead-excerpt">{leadPost.excerpt}</p>}
-					</a>
+					</article>
 				)
 			}
 
@@ -75,15 +100,20 @@ const recentPosts = posts.slice(1, 6);
 				{
 					recentPosts.map((post) => (
 						<li>
-							<a class="entry-row" href={post.url}>
-								<span class="entry-title">{post.title}</span>
+							<div class="entry-row">
+								<a class="entry-title entry-stretch" href={post.url}>
+									{post.title}
+								</a>
 								<span class="entry-right">
-									<span class="entry-cat">
+									<a
+										class="entry-cat"
+										href={categoryHref(post.category, post.subcategory)}
+									>
 										{post.subcategory ?? post.category}
-									</span>
+									</a>
 									<span class="entry-date">{formatDate(post.published)}</span>
 								</span>
-							</a>
+							</div>
 						</li>
 					))
 				}
@@ -96,7 +126,7 @@ const recentPosts = posts.slice(1, 6);
 				<a class="sec-more" href="/projects">All projects →</a>
 			</div>
 			<div class="proj-list">
-				{pinned.map((project) => <ProjectCard project={project} />)}
+				{featuredProjects.map((project) => <ProjectCard project={project} />)}
 			</div>
 		</div>
 	</section>
