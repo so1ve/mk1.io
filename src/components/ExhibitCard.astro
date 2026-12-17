@@ -1,0 +1,58 @@
+---
+import { languageIconSvg } from "../lib/lang-icons";
+
+export interface Props {
+	owner: string;
+	name: string;
+	description: string;
+	language: string;
+	category: string;
+	githubUrl: string;
+	postUrl?: string;
+	wide?: boolean;
+}
+
+const {
+	owner,
+	name,
+	description,
+	language,
+	category,
+	githubUrl,
+	postUrl,
+	wide = false,
+} = Astro.props;
+
+const langIcon = languageIconSvg(language);
+---
+
+<article class:list={["exhibit-card", wide && "is-wide"]} data-pcat={category}>
+	<slot />
+	<div class="exhibit-info">
+		<div>
+			<h2 class="exhibit-title">
+				<span class="exhibit-owner">{owner}/</span>{name}
+			</h2>
+			<p class="exhibit-desc">{description}</p>
+		</div>
+		<div class="exhibit-foot">
+			<div class="proj-meta">
+				<span class="proj-meta-item proj-meta-lang">
+					<Fragment set:html={langIcon} />{language}
+				</span>
+			</div>
+			<div class="exhibit-actions">
+				{
+					postUrl && (
+						<a class="exhibit-link" href={postUrl}>
+							Read post →
+						</a>
+					)
+				}
+				<a class="exhibit-link" href={githubUrl} target="_blank" rel="noopener">
+					GitHub ↗
+				</a>
+			</div>
+		</div>
+	</div>
+</article>

@@ -5,8 +5,6 @@ category: 开发相关
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/hey-managers.html
 ---
 
-## 正文
-
 > 提示：这篇文章中有个小小的彩蛋（）
 
 管理开发环境是一门学问。你是否有过这样的经历：

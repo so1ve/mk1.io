@@ -1,0 +1,53 @@
+---
+import { formatDate } from "../lib/format";
+import type { StaticComment } from "../lib/github";
+
+export interface Props {
+	comment: StaticComment;
+}
+
+const { comment } = Astro.props;
+---
+
+<div class="comment-item" id={`comment-${comment.id}`}>
+	<div class="comment-meta">
+		{
+			comment.avatar && (
+				<img
+					class="comment-avatar"
+					src={comment.avatar}
+					alt=""
+					loading="lazy"
+					decoding="async"
+				/>
+			)
+		}
+		{
+			comment.authorUrl ? (
+				<a
+					class="comment-author"
+					href={comment.authorUrl}
+					target="_blank"
+					rel="noopener"
+				>
+					{comment.author}
+				</a>
+			) : (
+				<span class="comment-author">{comment.author}</span>
+			)
+		}
+		<a class="comment-date" href={comment.url} target="_blank" rel="noopener">
+			{formatDate(comment.createdAt)}
+		</a>
+	</div>
+	<div class="comment-body" set:html={comment.html} />
+	{
+		comment.replies.length > 0 && (
+			<div class="comment-replies">
+				{comment.replies.map((reply) => (
+					<Astro.self comment={reply} />
+				))}
+			</div>
+		)
+	}
+</div>

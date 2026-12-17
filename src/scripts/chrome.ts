@@ -1,3 +1,5 @@
+import { escapeHtml } from "../lib/format";
+
 interface SearchItem {
 	kind: "post" | "project";
 	title: string;
@@ -8,7 +10,109 @@ interface SearchItem {
 	search: string;
 }
 
-function hash2(x: number, y: number, period: number, seed: number): number {
+interface TransitionPreparationEvent extends Event {
+	from: URL;
+	to: URL;
+}
+
+interface TransitionBeforeSwapEvent extends Event {
+	newDocument: Document;
+}
+
+function normalizePath(pathname: string): string {
+	const trimmed = pathname.replace(/\/+$/, "");
+
+	return trimmed || "/";
+}
+
+export function syncSlidingRail(
+	container: HTMLElement | null,
+	activeSelector: string,
+	options: { animate?: boolean; yOffset?: number } = {},
+) {
+	if (!container) {
+		return;
+	}
+	let indicator = container.querySelector<HTMLElement>(
+		":scope > .rail-indicator",
+	);
+	if (!indicator) {
+		indicator = document.createElement("span");
+		indicator.className = "rail-indicator";
+		indicator.setAttribute("aria-hidden", "true");
+		container.appendChild(indicator);
+	}
+
+	const active = container.querySelector<HTMLElement>(activeSelector);
+	if (!active) {
+		indicator.style.opacity = "0";
+		container.classList.add("has-rail");
+
+		return;
+	}
+
+	const cRect = container.getBoundingClientRect();
+	const aRect = active.getBoundingClientRect();
+	const x = aRect.left - cRect.left + container.scrollLeft;
+	const w = aRect.width;
+	const y =
+		aRect.bottom -
+		cRect.top +
+		container.scrollTop -
+		1.5 +
+		(options.yOffset ?? 0);
+
+	const wasVisible = indicator.style.opacity === "1";
+	const animate = options.animate !== false;
+
+	if (!animate || !wasVisible) {
+		indicator.classList.remove("is-animated");
+		if (!animate) {
+			indicator.style.width = `${w}px`;
+			indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+			indicator.style.opacity = "1";
+			container.classList.add("has-rail");
+			void indicator.offsetWidth;
+			indicator.classList.add("is-animated");
+
+			return;
+		}
+		indicator.style.width = "0px";
+		indicator.style.transform = `translate3d(${x + w / 2}px, ${y}px, 0)`;
+		void indicator.offsetWidth;
+		indicator.classList.add("is-animated");
+	}
+
+	indicator.style.width = `${w}px`;
+	indicator.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+	indicator.style.opacity = "1";
+	container.classList.add("has-rail");
+}
+
+export function onPageLoad(setup: (signal: AbortSignal) => void) {
+	let controller: AbortController | null = null;
+
+	function cleanup() {
+		controller?.abort();
+		controller = null;
+	}
+
+	function run() {
+		cleanup();
+		controller = new AbortController();
+		setup(controller.signal);
+	}
+
+	document.addEventListener("astro:page-load", run);
+	document.addEventListener("astro:before-swap", cleanup);
+}
+
+export function hash2(
+	x: number,
+	y: number,
+	period: number,
+	seed: number,
+): number {
 	const ix = ((x % period) + period) % period;
 	const iy = ((y % period) + period) % period;
 	let n = (ix * 374_761_393 + iy * 668_265_263 + seed * 1_442_695_041) | 0;
@@ -102,18 +206,11 @@ export function renderCoverField() {
 	}
 }
 
-const escapeHtml = (text: string): string =>
-	text
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;");
-
 function initChrome() {
 	const currentTheme = (): "light" | "dark" =>
 		document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 
-	function setTheme(theme: "light" | "dark") {
+	function applyTheme(theme: "light" | "dark") {
 		document.documentElement.dataset.theme = theme;
 		try {
 			localStorage.setItem("mk-theme", theme);
@@ -129,20 +226,200 @@ function initChrome() {
 		window.dispatchEvent(new CustomEvent("mk-theme-change", { detail: theme }));
 	}
 
-	renderCoverField();
-	window.addEventListener("resize", () => renderCoverField());
+	function clearNotesRailNames(root: ParentNode = document) {
+		for (const el of root.querySelectorAll<HTMLElement>("[data-notes-rail]")) {
+			el.style.viewTransitionName = "";
+		}
+	}
+
+	let pendingNotesRail = false;
+
+	document.addEventListener("astro:before-preparation", (rawEvent) => {
+		const event = rawEvent as TransitionPreparationEvent;
+		for (const id of ["#search-modal", "#lightbox"]) {
+			const dialog = document.querySelector<HTMLDialogElement>(id);
+			if (dialog?.open) {
+				dialog.close();
+			}
+		}
+
+		clearNotesRailNames();
+		pendingNotesRail = false;
+
+		if (
+			normalizePath(event.from.pathname) === "/notes" &&
+			normalizePath(event.to.pathname) === "/notes"
+		) {
+			const rail = document.querySelector<HTMLElement>("[data-notes-rail]");
+			if (rail) {
+				rail.style.viewTransitionName = "notes-tag-rail";
+				pendingNotesRail = true;
+			}
+		}
+	});
+
+	document.addEventListener("astro:before-swap", (rawEvent) => {
+		const event = rawEvent as TransitionBeforeSwapEvent;
+		event.newDocument.documentElement.dataset.theme =
+			document.documentElement.dataset.theme ?? "light";
+
+		if (pendingNotesRail) {
+			const nextRail =
+				event.newDocument.querySelector<HTMLElement>("[data-notes-rail]");
+			if (nextRail) {
+				nextRail.style.viewTransitionName = "notes-tag-rail";
+			}
+		}
+	});
+
+	document.addEventListener("astro:page-load", () => {
+		pendingNotesRail = false;
+		clearNotesRailNames();
+		renderCoverField();
+	});
+
+	window.addEventListener("resize", () => {
+		renderCoverField();
+	});
 
 	document.querySelector("#util-theme")?.addEventListener("click", () => {
-		setTheme(currentTheme() === "dark" ? "light" : "dark");
+		applyTheme(currentTheme() === "dark" ? "light" : "dark");
 	});
 
 	document.querySelector("#util-top")?.addEventListener("click", () => {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	});
 
-	// Code copy and opt-in collapse across articles and snippets
+	// Unified image lightbox for article images (.prose img) and note shots ([data-zoom-src])
+	const lightbox = document.querySelector<HTMLDialogElement>("#lightbox");
+	const lightboxImg = document.querySelector<HTMLImageElement>("#lightbox-img");
+	const lightboxCaption =
+		document.querySelector<HTMLElement>("#lightbox-caption");
+
+	interface LightboxItem {
+		src: string;
+		alt: string;
+	}
+
+	let gallery: LightboxItem[] = [];
+	let galleryIdx = 0;
+
+	function showLightboxItem(idx: number) {
+		if (!lightboxImg || gallery.length === 0) {
+			return;
+		}
+		galleryIdx = ((idx % gallery.length) + gallery.length) % gallery.length;
+		const item = gallery[galleryIdx];
+		lightboxImg.src = item.src;
+		lightboxImg.alt = item.alt;
+		if (lightboxCaption) {
+			const text = item.alt.trim();
+			lightboxCaption.textContent = text;
+			lightboxCaption.hidden = !text;
+		}
+	}
+
+	function openLightbox(items: LightboxItem[], startIdx: number) {
+		if (!lightbox || !lightboxImg || items.length === 0) {
+			return;
+		}
+		gallery = items;
+		showLightboxItem(startIdx);
+		if (!lightbox.open) {
+			lightbox.showModal();
+		}
+	}
+
+	if (lightbox && lightboxImg) {
+		const dialogEl = lightbox;
+		const imgEl = lightboxImg;
+
+		dialogEl.addEventListener("click", (event) => {
+			if (event.target !== lightboxCaption) {
+				dialogEl.close();
+			}
+		});
+
+		dialogEl.addEventListener("close", () => {
+			imgEl.removeAttribute("src");
+			imgEl.alt = "";
+			if (lightboxCaption) {
+				lightboxCaption.textContent = "";
+				lightboxCaption.hidden = true;
+			}
+			gallery = [];
+			galleryIdx = 0;
+		});
+
+		document.addEventListener("keydown", (event) => {
+			if (!dialogEl.open || gallery.length < 2) {
+				return;
+			}
+			if (event.key === "ArrowRight") {
+				event.preventDefault();
+				showLightboxItem(galleryIdx + 1);
+			} else if (event.key === "ArrowLeft") {
+				event.preventDefault();
+				showLightboxItem(galleryIdx - 1);
+			}
+		});
+	}
+
+	// Code copy, opt-in collapse, lightbox triggers, and delegated search triggers
 	document.addEventListener("click", async (event) => {
 		const target = event.target as HTMLElement | null;
+
+		const openTrigger = target?.closest<HTMLElement>("[data-open-search]");
+		if (openTrigger) {
+			void openSearch(openTrigger);
+
+			return;
+		}
+
+		const shotBtn = target?.closest<HTMLButtonElement>("[data-zoom-src]");
+		if (shotBtn) {
+			const group = shotBtn.closest(".note-media");
+			const buttons = group
+				? [...group.querySelectorAll<HTMLButtonElement>("[data-zoom-src]")]
+				: [shotBtn];
+			const items = buttons
+				.map((btn) => ({
+					src: btn.dataset.zoomSrc ?? "",
+					alt: btn.dataset.zoomAlt ?? "",
+				}))
+				.filter((item) => item.src);
+			const startIdx = Math.max(0, buttons.indexOf(shotBtn));
+			openLightbox(items, startIdx);
+
+			return;
+		}
+
+		const proseImg = target?.closest<HTMLImageElement>(".prose img");
+		if (
+			proseImg &&
+			!proseImg.closest("a") &&
+			!(proseImg.complete && proseImg.naturalWidth === 0)
+		) {
+			const scope = proseImg.closest(".prose");
+			const imgs = (
+				scope
+					? [...scope.querySelectorAll<HTMLImageElement>("img")]
+					: [proseImg]
+			).filter(
+				(img) => !img.closest("a") && !(img.complete && img.naturalWidth === 0),
+			);
+			const items = imgs
+				.map((img) => ({
+					src: img.currentSrc || img.src,
+					alt: img.alt,
+				}))
+				.filter((item) => item.src);
+			const startIdx = Math.max(0, imgs.indexOf(proseImg));
+			openLightbox(items, startIdx);
+
+			return;
+		}
+
 		const copyBtn = target?.closest<HTMLButtonElement>(".copy-code");
 		if (copyBtn) {
 			const raw = copyBtn.dataset.copyRaw;
@@ -182,13 +459,6 @@ function initChrome() {
 	const status = document.querySelector<HTMLElement>("#search-status");
 	const results = document.querySelector<HTMLElement>("#search-results");
 
-	if (!modal || !input || !results) {
-		return;
-	}
-	const modalEl = modal;
-	const inputEl = input;
-	const resultsEl = results;
-
 	let corpus: SearchItem[] | null = null;
 	let loading: Promise<SearchItem[]> | null = null;
 	let activeIndex = 0;
@@ -217,8 +487,11 @@ function initChrome() {
 	}
 
 	function setActiveHit(nextIndex: number, scroll = true) {
+		if (!results) {
+			return;
+		}
 		const hits = [
-			...resultsEl.querySelectorAll<HTMLAnchorElement>(".search-hit"),
+			...results.querySelectorAll<HTMLAnchorElement>(".search-hit"),
 		];
 		if (hits.length === 0) {
 			activeIndex = -1;
@@ -243,6 +516,9 @@ function initChrome() {
 	}
 
 	function renderSearch(query: string) {
+		if (!results) {
+			return;
+		}
 		const items = corpus ?? [];
 		const trimmed = query.trim();
 		const terms = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
@@ -270,7 +546,7 @@ function initChrome() {
 			if (status) {
 				status.textContent = "";
 			}
-			resultsEl.innerHTML = `<div class="search-empty">No matches for "${escapeHtml(trimmed)}"</div>`;
+			results.innerHTML = `<div class="search-empty">No matches for "${escapeHtml(trimmed)}"</div>`;
 			activeIndex = -1;
 
 			return;
@@ -288,7 +564,7 @@ function initChrome() {
 			.join("|");
 		const re = pattern ? new RegExp(`(${pattern})`, "gi") : null;
 
-		resultsEl.innerHTML = hits
+		results.innerHTML = hits
 			.map((h, idx) => {
 				const isExternal = h.url.startsWith("http");
 				const titleHtml = highlightText(h.title, re);
@@ -306,100 +582,106 @@ function initChrome() {
 		activeIndex = 0;
 	}
 
-	async function openSearch() {
-		modalEl.showModal();
-		inputEl.value = "";
+	async function openSearch(trigger?: HTMLElement | null) {
+		if (!modal || !input) {
+			return;
+		}
+		modal.style.transformOrigin = trigger?.classList.contains("search-cell")
+			? "top right"
+			: "top center";
+		modal.showModal();
+		input.value = "";
 		if (clearBtn) {
 			clearBtn.hidden = true;
 		}
-		inputEl.focus();
+		input.focus();
 		await loadCorpus();
-		renderSearch(inputEl.value);
+		renderSearch(input.value);
 	}
 
-	for (const trigger of document.querySelectorAll("[data-open-search]")) {
-		trigger.addEventListener("click", () => {
-			void openSearch();
+	if (modal && input && results) {
+		const modalEl = modal;
+		const inputEl = input;
+		const resultsEl = results;
+
+		clearBtn?.addEventListener("click", () => {
+			inputEl.value = "";
+			inputEl.focus();
+			renderSearch("");
+		});
+
+		document
+			.querySelector("#close-search")
+			?.addEventListener("click", () => modalEl.close());
+
+		modalEl.addEventListener("click", (event) => {
+			if (event.target === modalEl) {
+				modalEl.close();
+			}
+		});
+
+		resultsEl.addEventListener("mousemove", (event) => {
+			const hit = (
+				event.target as HTMLElement | null
+			)?.closest<HTMLAnchorElement>(".search-hit");
+			if (!hit) {
+				return;
+			}
+			const idx = Number(hit.dataset.hitIdx ?? -1);
+			if (idx >= 0 && idx !== activeIndex) {
+				setActiveHit(idx, false);
+			}
+		});
+
+		inputEl.addEventListener("input", () => renderSearch(inputEl.value));
+
+		inputEl.addEventListener("keydown", (event) => {
+			if (event.key === "ArrowDown" || (event.ctrlKey && event.key === "n")) {
+				event.preventDefault();
+				setActiveHit(activeIndex + 1);
+			} else if (
+				event.key === "ArrowUp" ||
+				(event.ctrlKey && event.key === "p")
+			) {
+				event.preventDefault();
+				setActiveHit(activeIndex - 1);
+			} else if (event.key === "Enter") {
+				const active = resultsEl.querySelector<HTMLAnchorElement>(
+					".search-hit.is-active",
+				);
+				if (active) {
+					event.preventDefault();
+					active.click();
+					modalEl.close();
+				}
+			}
+		});
+
+		document.addEventListener("keydown", (event) => {
+			const target = event.target as HTMLElement | null;
+			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+				event.preventDefault();
+				if (modalEl.open) {
+					modalEl.close();
+				} else {
+					void openSearch(null);
+				}
+
+				return;
+			}
+			if (
+				event.key === "/" &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey &&
+				!modalEl.open &&
+				!target?.matches("input, textarea, [contenteditable]")
+			) {
+				event.preventDefault();
+				void openSearch(null);
+			}
 		});
 	}
-
-	clearBtn?.addEventListener("click", () => {
-		inputEl.value = "";
-		inputEl.focus();
-		renderSearch("");
-	});
-
-	document
-		.querySelector("#close-search")
-		?.addEventListener("click", () => modalEl.close());
-
-	modalEl.addEventListener("click", (event) => {
-		if (event.target === modalEl) {
-			modalEl.close();
-		}
-	});
-
-	resultsEl.addEventListener("mousemove", (event) => {
-		const hit = (
-			event.target as HTMLElement | null
-		)?.closest<HTMLAnchorElement>(".search-hit");
-		if (!hit) {
-			return;
-		}
-		const idx = Number(hit.dataset.hitIdx ?? -1);
-		if (idx >= 0 && idx !== activeIndex) {
-			setActiveHit(idx, false);
-		}
-	});
-
-	inputEl.addEventListener("input", () => renderSearch(inputEl.value));
-
-	inputEl.addEventListener("keydown", (event) => {
-		if (event.key === "ArrowDown" || (event.ctrlKey && event.key === "n")) {
-			event.preventDefault();
-			setActiveHit(activeIndex + 1);
-		} else if (
-			event.key === "ArrowUp" ||
-			(event.ctrlKey && event.key === "p")
-		) {
-			event.preventDefault();
-			setActiveHit(activeIndex - 1);
-		} else if (event.key === "Enter") {
-			const active = resultsEl.querySelector<HTMLAnchorElement>(
-				".search-hit.is-active",
-			);
-			if (active) {
-				event.preventDefault();
-				active.click();
-				modalEl.close();
-			}
-		}
-	});
-
-	document.addEventListener("keydown", (event) => {
-		const target = event.target as HTMLElement | null;
-		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-			event.preventDefault();
-			if (modalEl.open) {
-				modalEl.close();
-			} else {
-				void openSearch();
-			}
-
-			return;
-		}
-		if (
-			event.key === "/" &&
-			!event.ctrlKey &&
-			!event.metaKey &&
-			!event.altKey &&
-			!modalEl.open &&
-			!target?.matches("input, textarea, [contenteditable]")
-		) {
-			event.preventDefault();
-			void openSearch();
-		}
-	});
 }
 
 initChrome();

@@ -5,8 +5,6 @@ category: 折腾
 legacyPath: posts/%E6%8A%98%E8%85%BE/plug-and-go-dorm-workstation.html
 ---
 
-## 正文
-
 最近换了台 ThinkPad 当主力机，装了 NixOS。带去上课确实轻便，不过回宿舍准备糊屎的时候，自带那块屏幕就显得有点小了。既然宿舍有张固定桌子，干脆在桌上放套显示器和外设，回来插一根线就全连上。
 
 宿舍桌面本来就不大，每次都要分别插电源、视频线、键鼠和网线实在太麻烦，线多了也乱。好在 ThinkPad 支持全功能 Type-C，一根线就能同时走画面、USB 和供电。

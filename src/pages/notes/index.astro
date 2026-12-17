@@ -1,6 +1,8 @@
 ---
 import { env } from "cloudflare:workers";
 
+import NoteCard from "../../components/NoteCard.astro";
+import PageHeader from "../../components/PageHeader.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import {
 	type NoteRecord,
@@ -50,19 +52,16 @@ const monthGroups = groupNotesByMonth(visibleNotes);
 	activeNav="notes"
 >
 	<section class="paper-plate">
-		<div class="page-head">
-			<h1 class="page-h1">Notes</h1>
-			<div class="page-meta">
-				<span id="notes-count">
-					{
-						activeTag === "All"
-							? `${notes.length} ${notes.length === 1 ? "note" : "notes"}`
-							: `${visibleNotes.length} of ${notes.length} notes`
-					}
-				</span>
-				<a href="/notes/rss.xml">RSS</a>
-			</div>
-		</div>
+		<PageHeader title="Notes">
+			<span id="notes-count">
+				{
+					activeTag === "All"
+						? `${notes.length} ${notes.length === 1 ? "note" : "notes"}`
+						: `${visibleNotes.length} of ${notes.length} notes`
+				}
+			</span>
+			<a href="/notes/rss.xml">RSS</a>
+		</PageHeader>
 
 		{
 			allTags.length > 0 && (
@@ -74,6 +73,13 @@ const monthGroups = groupNotesByMonth(visibleNotes);
 							aria-current={activeTag === "All" ? "page" : "false"}
 						>
 							All<span>{notes.length}</span>
+							{activeTag === "All" && (
+								<span
+									class="cat-rail-mark"
+									data-notes-rail
+									aria-hidden="true"
+								/>
+							)}
 						</a>
 						{allTags.map(([tag, count]) => (
 							<a
@@ -83,6 +89,13 @@ const monthGroups = groupNotesByMonth(visibleNotes);
 							>
 								#{tag}
 								<span>{count}</span>
+								{activeTag === tag && (
+									<span
+										class="cat-rail-mark"
+										data-notes-rail
+										aria-hidden="true"
+									/>
+								)}
 							</a>
 						))}
 					</div>
@@ -109,97 +122,17 @@ const monthGroups = groupNotesByMonth(visibleNotes);
 								</span>
 							</div>
 							<ol class="note-stream">
-								{group.items.map((note) => {
-									const resolvedRefLabel = note.ref
-										? (postTitleByUrl.get(note.ref.url) ?? note.ref.label)
-										: null;
-
-									return (
-										<li id={`note-${note.id}`}>
-											<article class="note-item">
-												<div class="note-head">
-													<button
-														class="note-time"
-														data-copy-note={note.id}
-														data-orig-time={note.timeLabel}
-														type="button"
-														title="Copy permalink"
-													>
-														<span class="note-date-day">{note.dayLabel}</span>
-														<span class="note-date-hm">{note.timeLabel}</span>
-													</button>
-													{note.tags.length > 0 && (
-														<div class="note-tags">
-															{note.tags.map((tag) => (
-																<a
-																	class:list={[
-																		"note-tag",
-																		activeTag === tag && "is-on",
-																	]}
-																	href={
-																		activeTag === tag
-																			? "/notes"
-																			: `/notes?tag=${encodeURIComponent(tag)}`
-																	}
-																>
-																	#{tag}
-																</a>
-															))}
-														</div>
-													)}
-												</div>
-
-												<div class="note-body">
-													{note.quote && (
-														<blockquote class="note-quote">
-															<p>"{note.quote.text}"</p>
-															<a
-																class="note-quote-src"
-																href={note.quote.url}
-																target="_blank"
-																rel="noopener"
-															>
-																{note.quote.source} ↗
-															</a>
-														</blockquote>
-													)}
-													{note.bodyHtml && (
-														<Fragment set:html={note.bodyHtml} />
-													)}
-													{note.media.length > 0 && (
-														<div
-															class:list={[
-																"note-media",
-																note.media.length > 1 && "is-pair",
-															]}
-														>
-															{note.media.map((m) => (
-																<button
-																	class="note-shot"
-																	data-zoom-src={m.url}
-																	data-zoom-alt={m.alt ?? ""}
-																	type="button"
-																>
-																	<img
-																		src={m.url}
-																		alt={m.alt ?? ""}
-																		loading="lazy"
-																		decoding="async"
-																	/>
-																</button>
-															))}
-														</div>
-													)}
-													{note.ref && resolvedRefLabel && (
-														<a class="note-ref" href={note.ref.url}>
-															→ {resolvedRefLabel}
-														</a>
-													)}
-												</div>
-											</article>
-										</li>
-									);
-								})}
+								{group.items.map((note) => (
+									<NoteCard
+										note={note}
+										activeTag={activeTag}
+										resolvedRefLabel={
+											note.ref
+												? (postTitleByUrl.get(note.ref.url) ?? note.ref.label)
+												: null
+										}
+									/>
+								))}
 							</ol>
 						</div>
 					))
@@ -211,59 +144,42 @@ const monthGroups = groupNotesByMonth(visibleNotes);
 			}
 		</div>
 	</section>
-
-	<dialog
-		slot="outside"
-		class="note-lightbox"
-		id="note-lightbox"
-		aria-label="Image preview"
-	>
-		<img id="note-lightbox-img" alt="" />
-	</dialog>
 </BaseLayout>
 
 <script>
-	const groups = document.querySelector("#notes-groups");
-	const lightbox = document.querySelector(
-		"#note-lightbox",
-	) as HTMLDialogElement | null;
-	const lightboxImg = document.querySelector(
-		"#note-lightbox-img",
-	) as HTMLImageElement | null;
+	import { onPageLoad } from "../../scripts/chrome";
 
-	lightbox?.addEventListener("click", () => lightbox.close());
+	onPageLoad((signal) => {
+		const groups = document.querySelector("#notes-groups");
 
-	groups?.addEventListener("click", async (event) => {
-		const target = event.target as HTMLElement | null;
-
-		const shotBtn = target?.closest<HTMLButtonElement>("[data-zoom-src]");
-		if (shotBtn && lightbox && lightboxImg) {
-			lightboxImg.src = shotBtn.dataset.zoomSrc ?? "";
-			lightboxImg.alt = shotBtn.dataset.zoomAlt ?? "";
-			lightbox.showModal();
-
-			return;
-		}
-
-		const timeBtn = target?.closest<HTMLButtonElement>("[data-copy-note]");
-		if (timeBtn) {
-			const id = timeBtn.dataset.copyNote;
-			const orig = timeBtn.dataset.origTime ?? "";
-			const hmEl = timeBtn.querySelector<HTMLElement>(".note-date-hm");
-			if (id) {
-				const permalink = `${window.location.origin}/notes#note-${id}`;
-				try {
-					await navigator.clipboard.writeText(permalink);
-				} catch {}
-			}
-			if (hmEl) {
-				timeBtn.classList.add("is-copied");
-				hmEl.textContent = "Copied";
-				window.setTimeout(() => {
-					timeBtn.classList.remove("is-copied");
-					hmEl.textContent = orig;
-				}, 1100);
-			}
-		}
+		groups?.addEventListener(
+			"click",
+			async (event) => {
+				const timeBtn = (
+					event.target as HTMLElement | null
+				)?.closest<HTMLButtonElement>("[data-copy-note]");
+				if (!timeBtn) {
+					return;
+				}
+				const id = timeBtn.dataset.copyNote;
+				const orig = timeBtn.dataset.origTime ?? "";
+				const hmEl = timeBtn.querySelector<HTMLElement>(".note-date-hm");
+				if (id) {
+					const permalink = `${window.location.origin}/notes#note-${id}`;
+					try {
+						await navigator.clipboard.writeText(permalink);
+					} catch {}
+				}
+				if (hmEl) {
+					timeBtn.classList.add("is-copied");
+					hmEl.textContent = "Copied";
+					window.setTimeout(() => {
+						timeBtn.classList.remove("is-copied");
+						hmEl.textContent = orig;
+					}, 1100);
+				}
+			},
+			{ signal },
+		);
 	});
 </script>

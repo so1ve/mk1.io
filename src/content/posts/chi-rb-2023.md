@@ -5,8 +5,6 @@ category: 其他
 legacyPath: posts/%E5%85%B6%E4%BB%96/chi-rb-2023.html
 ---
 
-## 正文
-
 之前看到好多大佬都有在新年发红包的好习惯（x），可惜 Ray 穷穷又没有 zfb 没办法发红包（恼
 
 于是就只能白嫖大佬们的力（

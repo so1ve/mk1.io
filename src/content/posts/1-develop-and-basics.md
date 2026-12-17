@@ -6,8 +6,6 @@ subcategory: Vue Language Tools
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/Vue%20Language%20Tools/1-develop-and-basics.html
 ---
 
-## 正文
-
 作为一门独立的模板语言，编写 Vue SFC 时必不可少的就是像 TSX 一样的自动补全、错误提示等功能。而这些功能的实现离不开编辑器插件与语言服务器。自 Vue 诞生以来，有三个项目为 Vue 提供了语言功能 Vetur，VueDX 和本系列的主角 Vue Language Tools。本文将从历史的角度出发，介绍这三个项目的发展历程，以及 Vue Language Tools 的基本工作原理。
 
 ## Vetur

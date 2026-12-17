@@ -1,4 +1,8 @@
 ---
+import { ClientRouter } from "astro:transitions";
+
+import Lightbox from "../components/Lightbox.astro";
+import SearchModal from "../components/SearchModal.astro";
 import { SITE } from "../data/site";
 
 import "@fontsource-variable/source-serif-4";
@@ -11,14 +15,7 @@ import "../styles/monograph.css";
 export interface Props {
 	title?: string;
 	description?: string;
-	activeNav?:
-		| "home"
-		| "writing"
-		| "notes"
-		| "projects"
-		| "uses"
-		| "friends"
-		| "about";
+	activeNav?: "home" | "writing" | "notes" | "projects" | "friends" | "about";
 	canonical?: string;
 	noindex?: boolean;
 	lang?: string;
@@ -42,7 +39,6 @@ const NAV_ITEMS = [
 	{ key: "writing", label: "Writing", href: "/writing" },
 	{ key: "notes", label: "Notes", href: "/notes" },
 	{ key: "projects", label: "Projects", href: "/projects" },
-	{ key: "uses", label: "Uses", href: "/uses" },
 	{ key: "friends", label: "Friends", href: "/friends" },
 	{ key: "about", label: "About", href: "/about" },
 ] as const;
@@ -53,6 +49,7 @@ const NAV_ITEMS = [
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<ClientRouter />
 		<title>{pageTitle}</title>
 		<meta name="description" content={description} />
 		<link rel="canonical" href={canonicalUrl} />
@@ -116,15 +113,19 @@ const NAV_ITEMS = [
 					</a>
 
 					<div class="header-right">
-						<nav class="mk-nav" aria-label="Primary">
+						<nav class="mk-nav" id="mk-nav" aria-label="Primary">
 							{
 								NAV_ITEMS.map((item) => (
 									<a
 										class="nav-item"
 										href={item.href}
+										data-nav-key={item.key}
 										aria-current={activeNav === item.key ? "page" : undefined}
 									>
 										{item.label}
+										{activeNav === item.key && (
+											<span class="nav-active-bar" aria-hidden="true" />
+										)}
 									</a>
 								))
 							}
@@ -161,7 +162,11 @@ const NAV_ITEMS = [
 
 			<slot name="outside" />
 
-			<div class="margin-utils" aria-label="Page controls">
+			<div
+				class="margin-utils"
+				aria-label="Page controls"
+				transition:persist="utils"
+			>
 				<button
 					class="util-btn"
 					id="util-theme"
@@ -193,52 +198,8 @@ const NAV_ITEMS = [
 				</button>
 			</div>
 
-			<dialog class="search-modal" id="search-modal" aria-label="Search mk1.io">
-				<div class="search-head">
-					<svg class="search-head-icon" viewBox="0 0 24 24" aria-hidden="true">
-						<circle cx="11" cy="11" r="7"></circle>
-						<path d="m20 20-4-4"></path>
-					</svg>
-					<input
-						class="search-input"
-						id="search-input"
-						type="search"
-						placeholder="Search posts and projects..."
-						autocomplete="off"
-						spellcheck="false"
-					/>
-					<button
-						class="search-clear"
-						id="clear-search"
-						type="button"
-						aria-label="Clear query"
-						hidden
-					>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M18 6 6 18M6 6l12 12"></path>
-						</svg>
-					</button>
-					<button
-						class="search-close"
-						id="close-search"
-						type="button"
-						aria-label="Close search"
-					>
-						Esc
-					</button>
-				</div>
-				<div class="search-body">
-					<div class="search-status" id="search-status" aria-live="polite">
-					</div>
-					<div
-						class="search-results"
-						id="search-results"
-						role="listbox"
-						aria-label="Search results"
-					>
-					</div>
-				</div>
-			</dialog>
+			<SearchModal />
+			<Lightbox />
 		</div>
 
 		<script src="../scripts/chrome.ts"></script>

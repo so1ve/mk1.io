@@ -5,8 +5,6 @@ category: 开发相关
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/rewrite-blog-using-nuxt-content-and-pitfalls.html
 ---
 
-## 正文
-
 这次把博客用 [Nuxt Content](https://content.nuxtjs.org/) 重写了一遍，记录一下整个重写过程。当然，过程中也踩了不少坑，一并记录一下以帮助大家少走弯路。
 
 ## 实现过程

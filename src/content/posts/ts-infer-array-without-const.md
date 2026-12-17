@@ -5,8 +5,6 @@ category: 开发相关
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/ts-infer-array-without-const.html
 ---
 
-## 正文
-
 在开始之前我们先来看几个代码片段：
 
 ```ts

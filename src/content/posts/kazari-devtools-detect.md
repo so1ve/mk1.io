@@ -10,6 +10,4 @@ repost:
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/kazari-devtools-detect.html
 ---
 
-## 正文
-
 禁的是 F12，没的是 NM。

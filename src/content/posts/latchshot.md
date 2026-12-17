@@ -6,8 +6,6 @@ description: 按下就用，用完即走。
 legacyPath: posts/Linux/latchshot.html
 ---
 
-## 前言
-
 笔记本换到 NixOS 之后，我一直用 [niri](https://github.com/niri-wm/niri) 当窗口管理器。但用了一圈 Wayland 下的截图工具（包括 niri 自带的），发现它们在「截窗口」「截全屏」和「截自定义区域」的时候，基本都要绑不同的快捷键，或者先弹出一个菜单让你选模式。
 
 我比较习惯微信或者 Snipaste 那种按一个键直接冻结屏幕、鼠标移到哪就自动框住哪个窗口、想截局部就直接按住拖框的交互。既然在 Wayland 下没找到顺手的，就干脆用 Rust 自己写了一个：[Latchshot](https://github.com/so1ve/latchshot)。名字里的「Latch」就是吸附、扣住的意思。

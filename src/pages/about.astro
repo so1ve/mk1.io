@@ -1,17 +1,15 @@
 ---
+import SocialLinks from "../components/SocialLinks.astro";
+import StaticComments from "../components/StaticComments.astro";
 import { COLOPHON_SWATCHES, SITE } from "../data/site";
+import { DAILY_TOOLS, HARDWARE } from "../data/uses";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { remixIconSvg } from "../lib/icons";
-
-const githubIcon = remixIconSvg("github-line");
-const xIcon = remixIconSvg("twitter-x-line");
-const sponsorIcon = remixIconSvg("heart-line");
-const mailIcon = remixIconSvg("mail-line");
+import { toolIconHtml } from "../lib/icons";
 ---
 
 <BaseLayout
 	title="About"
-	description="About Ray (@so1ve) and the mk1.io colophon."
+	description="About Ray (@so1ve), hardware, daily tools, and the mk1.io colophon."
 	activeNav="about"
 >
 	<section class="paper-plate">
@@ -43,40 +41,72 @@ const mailIcon = remixIconSvg("mail-line");
 					</p>
 				</div>
 
-				<div class="cover-links" style="margin-top: 1.5rem;">
-					<a
-						class="cover-link"
-						href={SITE.githubUrl}
-						target="_blank"
-						rel="noopener"
-					>
-						<Fragment set:html={githubIcon} />
-						<span>GitHub</span>
-					</a>
-					<a
-						class="cover-link"
-						href={SITE.xUrl}
-						target="_blank"
-						rel="noopener"
-						aria-label="X"
-						title="X"
-					>
-						<Fragment set:html={xIcon} />
-					</a>
-					<a
-						class="cover-link"
-						href={SITE.sponsorUrl}
-						target="_blank"
-						rel="noopener"
-					>
-						<Fragment set:html={sponsorIcon} />
-						<span>Sponsor</span>
-					</a>
-					<a class="cover-link" href={`mailto:${SITE.email}`}>
-						<Fragment set:html={mailIcon} />
-						<span>Email</span>
-					</a>
-				</div>
+				<SocialLinks items={["github", "x", "sponsor", "email"]} />
+			</div>
+		</div>
+	</section>
+
+	<div class="plate-seam" aria-hidden="true"></div>
+
+	<section class="paper-plate is-compact" id="uses">
+		<div class="sec-block">
+			<div class="sec-head">
+				<h2 class="sec-title">Hardware</h2>
+				<a class="sec-more" href="/posts/plug-and-go-dorm-workstation">
+					Workstation post →
+				</a>
+			</div>
+
+			<div class="hw-grid">
+				{
+					HARDWARE.map((item) => (
+						<div class="hw-card">
+							<div class="hw-stage">
+								<img
+									class="hw-img"
+									src={item.img}
+									alt={item.name}
+									loading="lazy"
+									decoding="async"
+								/>
+							</div>
+							<div class="hw-body">
+								<div class="hw-role">{item.role}</div>
+								<h3 class="hw-name">{item.name}</h3>
+								<p class="hw-spec">{item.spec}</p>
+							</div>
+						</div>
+					))
+				}
+			</div>
+		</div>
+
+		<div class="sec-block">
+			<div class="sec-head">
+				<h2 class="sec-title">Daily Tools</h2>
+				<a
+					class="sec-more"
+					href={SITE.dotfilesUrl}
+					target="_blank"
+					rel="noopener"
+				>
+					Dotfiles ↗
+				</a>
+			</div>
+
+			<div class="tool-tray">
+				{
+					DAILY_TOOLS.map((tool) => (
+						<a class="tool-tile" href={tool.url} target="_blank" rel="noopener">
+							<span class="tool-arrow" aria-hidden="true">
+								↗
+							</span>
+							<Fragment set:html={toolIconHtml(tool.iconKey)} />
+							<span class="tool-tile-name">{tool.name}</span>
+							<span class="tool-tile-role">{tool.role}</span>
+						</a>
+					))
+				}
 			</div>
 		</div>
 	</section>
@@ -135,41 +165,56 @@ const mailIcon = remixIconSvg("mail-line");
 			}
 		</div>
 	</section>
+
+	<div class="plate-seam" aria-hidden="true"></div>
+
+	<StaticComments discussionTerm="about.html" />
 </BaseLayout>
 
 <script>
-	const clockEl = document.querySelector<HTMLElement>("#beijing-clock");
-	if (clockEl) {
-		const target = clockEl;
-		const fmt = new Intl.DateTimeFormat("en-GB", {
-			hour: "2-digit",
-			minute: "2-digit",
-			hour12: false,
-			timeZone: "Asia/Shanghai",
-		});
-		function tick() {
-			target.textContent = `${fmt.format(new Date())} CST`;
-		}
-		tick();
-		window.setInterval(tick, 30_000);
-	}
+	import { onPageLoad } from "../scripts/chrome";
 
-	const strip = document.querySelector("#swatch-strip");
-	strip?.addEventListener("click", async (event) => {
-		const btn = (
-			event.target as HTMLElement | null
-		)?.closest<HTMLButtonElement>(".swatch-btn");
-		const hex = btn?.dataset.hex;
-		const hexEl = btn?.querySelector<HTMLElement>(".swatch-hex");
-		if (!hex || !hexEl) {
-			return;
+	onPageLoad((signal) => {
+		const clockEl = document.querySelector<HTMLElement>("#beijing-clock");
+		if (clockEl) {
+			const target = clockEl;
+			const fmt = new Intl.DateTimeFormat("en-GB", {
+				hour: "2-digit",
+				minute: "2-digit",
+				hour12: false,
+				timeZone: "Asia/Shanghai",
+			});
+			function tick() {
+				target.textContent = `${fmt.format(new Date())} CST`;
+			}
+			tick();
+			const timer = window.setInterval(tick, 30_000);
+			signal.addEventListener("abort", () => window.clearInterval(timer), {
+				once: true,
+			});
 		}
-		try {
-			await navigator.clipboard.writeText(hex);
-		} catch {}
-		hexEl.textContent = "Copied";
-		window.setTimeout(() => {
-			hexEl.textContent = hex;
-		}, 1100);
+
+		const strip = document.querySelector("#swatch-strip");
+		strip?.addEventListener(
+			"click",
+			async (event) => {
+				const btn = (
+					event.target as HTMLElement | null
+				)?.closest<HTMLButtonElement>(".swatch-btn");
+				const hex = btn?.dataset.hex;
+				const hexEl = btn?.querySelector<HTMLElement>(".swatch-hex");
+				if (!hex || !hexEl) {
+					return;
+				}
+				try {
+					await navigator.clipboard.writeText(hex);
+				} catch {}
+				hexEl.textContent = "Copied";
+				window.setTimeout(() => {
+					hexEl.textContent = hex;
+				}, 1100);
+			},
+			{ signal },
+		);
 	});
 </script>

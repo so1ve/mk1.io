@@ -1,4 +1,5 @@
 ---
+import PageHeader from "../../components/PageHeader.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { formatShortDate } from "../../lib/format";
 import { collectCategoryTree, getPublishedPosts } from "../../lib/posts";
@@ -28,15 +29,12 @@ const categoryMeta = Object.fromEntries(
 	activeNav="writing"
 >
 	<section class="paper-plate">
-		<div class="page-head">
-			<h1 class="page-h1">Writing</h1>
-			<div class="page-meta">
-				<span id="writing-count" data-total={posts.length}>
-					{posts.length} posts
-				</span>
-				<a href="/rss.xml">RSS</a>
-			</div>
-		</div>
+		<PageHeader title="Writing">
+			<span id="writing-count" data-total={posts.length}>
+				{posts.length} posts
+			</span>
+			<a href="/rss.xml">RSS</a>
+		</PageHeader>
 
 		<nav class="cat-nav" aria-label="Categories">
 			<div class="cat-row" id="cat-row-top">
@@ -120,20 +118,28 @@ const categoryMeta = Object.fromEntries(
 </BaseLayout>
 
 <script>
+	import { onPageLoad, syncSlidingRail } from "../../scripts/chrome";
+
 	interface SubItem {
 		name: string;
 		count: number;
 	}
 	type CatTree = Record<string, { count: number; subcategories: SubItem[] }>;
 
-	const topRow = document.querySelector<HTMLElement>("#cat-row-top");
-	const subRow = document.querySelector<HTMLElement>("#cat-row-sub");
-	const countEl = document.querySelector<HTMLElement>("#writing-count");
-	const groupsRoot = document.querySelector<HTMLElement>("#writing-groups");
+	onPageLoad((signal) => {
+		const topRow = document.querySelector<HTMLElement>("#cat-row-top");
+		const subRow = document.querySelector<HTMLElement>("#cat-row-sub");
+		const countEl = document.querySelector<HTMLElement>("#writing-count");
+		const groupsRoot = document.querySelector<HTMLElement>("#writing-groups");
 
-	if (topRow && subRow && countEl && groupsRoot) {
-		const tree = JSON.parse(subRow.dataset.tree ?? "{}") as CatTree;
-		const total = Number(countEl.dataset.total ?? 0);
+		if (!topRow || !subRow || !countEl || !groupsRoot) {
+			return;
+		}
+		const topRowEl = topRow;
+		const subRowEl = subRow;
+		const countNode = countEl;
+		const tree = JSON.parse(subRowEl.dataset.tree ?? "{}") as CatTree;
+		const total = Number(countNode.dataset.total ?? 0);
 		const groups = [
 			...groupsRoot.querySelectorAll<HTMLElement>("[data-year-group]"),
 		];
@@ -150,19 +156,16 @@ const categoryMeta = Object.fromEntries(
 				? initialSub
 				: null;
 
-		function renderSubRow() {
-			if (!subRow) {
-				return;
-			}
+		function renderSubRow(animate: boolean) {
 			const meta = activeCat === "All" ? undefined : tree[activeCat];
 			if (!meta || meta.subcategories.length === 0) {
-				subRow.hidden = true;
-				subRow.replaceChildren();
+				subRowEl.hidden = true;
+				subRowEl.replaceChildren();
 
 				return;
 			}
 
-			subRow.hidden = false;
+			subRowEl.hidden = false;
 			const nodes: Node[] = [];
 
 			const label = document.createElement("span");
@@ -196,14 +199,21 @@ const categoryMeta = Object.fromEntries(
 					makeBtn(sub.name, sub.count, sub.name, activeSub === sub.name),
 				);
 			}
-			subRow.replaceChildren(...nodes);
+			const existingRail = subRowEl.querySelector<HTMLElement>(
+				":scope > .rail-indicator",
+			);
+			subRowEl.replaceChildren(
+				...nodes,
+				...(existingRail ? [existingRail] : []),
+			);
+			syncSlidingRail(subRowEl, '.cat-btn[aria-current="page"]', {
+				animate,
+				yOffset: 1,
+			});
 		}
 
-		function applyFilter(syncUrl: boolean) {
-			if (!topRow || !countEl) {
-				return;
-			}
-			for (const btn of topRow.querySelectorAll<HTMLButtonElement>(
+		function applyFilter(syncUrl: boolean, animateRail: boolean) {
+			for (const btn of topRowEl.querySelectorAll<HTMLButtonElement>(
 				"[data-cat]",
 			)) {
 				btn.setAttribute(
@@ -211,7 +221,11 @@ const categoryMeta = Object.fromEntries(
 					btn.dataset.cat === activeCat ? "page" : "false",
 				);
 			}
-			renderSubRow();
+			syncSlidingRail(topRowEl, '.cat-btn[aria-current="page"]', {
+				animate: animateRail,
+				yOffset: 1,
+			});
+			renderSubRow(animateRail);
 
 			let visibleTotal = 0;
 			for (const group of groups) {
@@ -252,7 +266,7 @@ const categoryMeta = Object.fromEntries(
 				}
 			}
 
-			countEl.textContent =
+			countNode.textContent =
 				visibleTotal === total
 					? `${total} posts`
 					: `${visibleTotal} of ${total} posts`;
@@ -274,7 +288,7 @@ const categoryMeta = Object.fromEntries(
 			}
 		}
 
-		topRow.addEventListener("click", (event) => {
+		topRowEl.addEventListener("click", (event) => {
 			const btn = (
 				event.target as HTMLElement | null
 			)?.closest<HTMLButtonElement>("[data-cat]");
@@ -283,10 +297,10 @@ const categoryMeta = Object.fromEntries(
 			}
 			activeCat = btn.dataset.cat;
 			activeSub = null;
-			applyFilter(true);
+			applyFilter(true, true);
 		});
 
-		subRow.addEventListener("click", (event) => {
+		subRowEl.addEventListener("click", (event) => {
 			const btn = (
 				event.target as HTMLElement | null
 			)?.closest<HTMLButtonElement>("[data-sub]");
@@ -295,9 +309,26 @@ const categoryMeta = Object.fromEntries(
 			}
 			const val = btn.dataset.sub ?? "";
 			activeSub = !val || activeSub === val ? null : val;
-			applyFilter(true);
+			applyFilter(true, true);
 		});
 
-		applyFilter(false);
-	}
+		window.addEventListener(
+			"resize",
+			() => {
+				syncSlidingRail(topRowEl, '.cat-btn[aria-current="page"]', {
+					animate: false,
+					yOffset: 1,
+				});
+				if (!subRowEl.hidden) {
+					syncSlidingRail(subRowEl, '.cat-btn[aria-current="page"]', {
+						animate: false,
+						yOffset: 1,
+					});
+				}
+			},
+			{ signal },
+		);
+
+		applyFilter(false, false);
+	});
 </script>

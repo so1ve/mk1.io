@@ -4,6 +4,7 @@ import type { Code, Root as MdastRoot } from "mdast";
 import { visit } from "unist-util-visit";
 import { parse as parseYaml } from "yaml";
 
+import { escapeHtml } from "./format";
 import { languageIconSvg } from "./lang-icons";
 
 interface DeviceItem {
@@ -12,13 +13,6 @@ interface DeviceItem {
 	image?: string;
 	specs?: string[];
 }
-
-const escapeHtml = (text: string): string =>
-	text
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;");
 
 function escapeUrl(url: string): string {
 	const trimmed = url.trim();

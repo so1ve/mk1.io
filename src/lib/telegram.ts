@@ -1,4 +1,4 @@
-import { escapeHtml } from "./format";
+import { escapeHtml, formatHost, normalizeTag, parseHttpUrl } from "./format";
 import { COPY_SVG } from "./icons";
 import type { NoteQuote, NoteRef } from "./notes-db";
 
@@ -87,33 +87,7 @@ export async function verifySecret(
 	return diff === 0;
 }
 
-const normalizeTag = (rawWithoutHash: string): string =>
-	rawWithoutHash.trim().replace(/[A-Z]+/g, (m) => m.toLowerCase());
-
-function sanitizeHttpUrl(raw: string): string | null {
-	const trimmed = raw.trim();
-	const candidate = /^https?:\/\//i.test(trimmed)
-		? trimmed
-		: `https://${trimmed}`;
-	try {
-		const url = new URL(candidate);
-		if (url.protocol !== "http:" && url.protocol !== "https:") {
-			return null;
-		}
-
-		return url.href;
-	} catch {
-		return null;
-	}
-}
-
-function formatHost(url: string): string {
-	try {
-		return new URL(url).hostname.replace(/^www\./, "");
-	} catch {
-		return url;
-	}
-}
+const sanitizeHttpUrl = (raw: string): string | null => parseHttpUrl(raw, true);
 
 function parseOwnPostRef(rawUrl: string): NoteRef | null {
 	const safe = sanitizeHttpUrl(rawUrl);
@@ -330,6 +304,30 @@ function renderParagraphs(
 	};
 }
 
+function isTagOnlyLine(
+	raw: string,
+	lineStart: number,
+	lineEnd: number,
+	hashtags: TelegramEntity[],
+): boolean {
+	const lineTags = hashtags.filter(
+		(h) => h.offset >= lineStart && h.offset + h.length <= lineEnd,
+	);
+	if (lineTags.length === 0) {
+		return false;
+	}
+	for (let pos = lineStart; pos < lineEnd; pos++) {
+		if (/\s/.test(raw[pos])) {
+			continue;
+		}
+		if (!lineTags.some((h) => pos >= h.offset && pos < h.offset + h.length)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
 function findLeadingTagLineEnd(
 	raw: string,
 	hashtags: TelegramEntity[],
@@ -338,40 +336,14 @@ function findLeadingTagLineEnd(
 	while (cursor < raw.length) {
 		const nextNewline = raw.indexOf("\n", cursor);
 		const lineEnd = nextNewline === -1 ? raw.length : nextNewline;
-		const line = raw.slice(cursor, lineEnd);
-		if (line.trim().length === 0) {
-			if (nextNewline === -1) {
-				return raw.length;
-			}
-			cursor = nextNewline + 1;
-			continue;
-		}
-		const lineTags = hashtags.filter(
-			(h) => h.offset >= cursor && h.offset + h.length <= lineEnd,
-		);
-		let allTags = lineTags.length > 0;
-		if (allTags) {
-			for (let pos = cursor; pos < lineEnd; pos++) {
-				if (/\s/.test(raw[pos])) {
-					continue;
-				}
-				const covered = lineTags.some(
-					(h) => pos >= h.offset && pos < h.offset + h.length,
-				);
-				if (!covered) {
-					allTags = false;
-					break;
-				}
-			}
-		}
-		if (allTags) {
-			if (nextNewline === -1) {
-				return raw.length;
-			}
-			cursor = nextNewline + 1;
-		} else {
+		const isBlank = raw.slice(cursor, lineEnd).trim().length === 0;
+		if (!isBlank && !isTagOnlyLine(raw, cursor, lineEnd, hashtags)) {
 			break;
 		}
+		if (nextNewline === -1) {
+			return raw.length;
+		}
+		cursor = nextNewline + 1;
 	}
 
 	return cursor;
@@ -381,42 +353,15 @@ function findTrailingTagLineStart(
 	raw: string,
 	hashtags: TelegramEntity[],
 ): number {
-	// Walk backward line-by-line; strip trailing lines containing only hashtags and whitespace.
 	let limit = raw.length;
 	while (limit > 0) {
 		const prevNewline = raw.lastIndexOf("\n", limit - 1);
 		const lineStart = prevNewline === -1 ? 0 : prevNewline + 1;
-		const line = raw.slice(lineStart, limit);
-		if (line.trim().length === 0) {
-			limit = prevNewline === -1 ? 0 : prevNewline;
-			continue;
-		}
-
-		// Verify every non-whitespace char on this line belongs to a hashtag entity.
-		const lineTags = hashtags.filter(
-			(h) => h.offset >= lineStart && h.offset + h.length <= limit,
-		);
-		let allTags = lineTags.length > 0;
-		if (allTags) {
-			for (let pos = lineStart; pos < limit; pos++) {
-				if (/\s/.test(raw[pos])) {
-					continue;
-				}
-				const covered = lineTags.some(
-					(h) => pos >= h.offset && pos < h.offset + h.length,
-				);
-				if (!covered) {
-					allTags = false;
-					break;
-				}
-			}
-		}
-
-		if (allTags) {
-			limit = prevNewline === -1 ? 0 : prevNewline;
-		} else {
+		const isBlank = raw.slice(lineStart, limit).trim().length === 0;
+		if (!isBlank && !isTagOnlyLine(raw, lineStart, limit, hashtags)) {
 			break;
 		}
+		limit = prevNewline === -1 ? 0 : prevNewline;
 	}
 
 	return limit;

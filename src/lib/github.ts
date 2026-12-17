@@ -36,9 +36,9 @@ export interface StaticDiscussion {
 	comments: StaticComment[];
 }
 
-export interface CommentSnapshot {
+export interface StaticCommentResult {
 	available: boolean;
-	discussions: Map<string, StaticDiscussion>;
+	discussion?: StaticDiscussion;
 }
 
 const GITHUB_GRAPHQL = "https://api.github.com/graphql";
@@ -240,10 +240,20 @@ query($owner: String!, $name: String!, $categoryId: ID!, $after: String) {
   repository(owner: $owner, name: $name) {
     discussions(first: 100, after: $after, categoryId: $categoryId) {
       pageInfo { hasNextPage endCursor }
-      nodes { number body }
+      nodes { number title body }
     }
   }
 }
+`;
+
+const COMMENT_FIELDS = `
+  id
+  url
+  bodyHTML
+  createdAt
+  lastEditedAt
+  isMinimized
+  author { login avatarUrl url }
 `;
 
 const COMMENTS_QUERY = `
@@ -253,24 +263,10 @@ query($owner: String!, $name: String!, $number: Int!, $after: String) {
       comments(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          id
-          url
-          bodyHTML
-          createdAt
-          lastEditedAt
-          isMinimized
-          author { login avatarUrl url }
+          ${COMMENT_FIELDS}
           replies(first: 100) {
             pageInfo { hasNextPage endCursor }
-            nodes {
-              id
-              url
-              bodyHTML
-              createdAt
-              lastEditedAt
-              isMinimized
-              author { login avatarUrl url }
-            }
+            nodes { ${COMMENT_FIELDS} }
           }
         }
       }
@@ -285,15 +281,7 @@ query($id: ID!, $after: String) {
     ... on DiscussionComment {
       replies(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
-        nodes {
-          id
-          url
-          bodyHTML
-          createdAt
-          lastEditedAt
-          isMinimized
-          author { login avatarUrl url }
-        }
+        nodes { ${COMMENT_FIELDS} }
       }
     }
   }
@@ -337,38 +325,35 @@ const mapComment = (
 	replies,
 });
 
-let cachedComments: Promise<CommentSnapshot> | undefined;
+interface DiscussionIndex {
+	available: boolean;
+	nodes: { number: number; title: string; body: string }[];
+}
 
-/**
- * Fetches static GitHub Discussions comments at build time, matching Giscus
- * specific-term hashes (SHA-1 of the post term) just like Inkcairn did.
- */
-export function fetchStaticComments(terms: string[]): Promise<CommentSnapshot> {
-	cachedComments ??= (async () => {
+let cachedDiscussionIndex: Promise<DiscussionIndex> | undefined;
+const cachedThreads = new Map<number, Promise<StaticDiscussion>>();
+
+function fetchDiscussionIndex(): Promise<DiscussionIndex> {
+	cachedDiscussionIndex ??= (async () => {
 		const token = getToken();
 		if (!token) {
-			return { available: false, discussions: new Map() };
+			return { available: false, nodes: [] };
 		}
 
 		const [owner, name] = SITE.giscus.repo.split("/");
 		if (!owner || !name) {
-			return { available: false, discussions: new Map() };
+			return { available: false, nodes: [] };
 		}
 
-		const termHashes = terms.map((term) => ({
-			term,
-			hash: createHash("sha1").update(term).digest("hex"),
-		}));
-
 		try {
-			const discussions = new Map<string, StaticDiscussion>();
+			const nodes: { number: number; title: string; body: string }[] = [];
 			let after: string | null = null;
 
 			interface DiscussionsPageResponse {
 				repository: {
 					discussions: {
 						pageInfo: PageInfo;
-						nodes: ({ number: number; body: string } | null)[];
+						nodes: ({ number: number; title: string; body: string } | null)[];
 					};
 				} | null;
 			}
@@ -390,20 +375,8 @@ export function fetchStaticComments(terms: string[]): Promise<CommentSnapshot> {
 					break;
 				}
 				for (const node of page.nodes) {
-					if (!node) {
-						continue;
-					}
-					for (const { term, hash } of termHashes) {
-						if (!node.body.includes(hash) || discussions.has(term)) {
-							continue;
-						}
-						const thread = await fetchDiscussionComments(
-							owner,
-							name,
-							node.number,
-							token,
-						);
-						discussions.set(term, thread);
+					if (node) {
+						nodes.push(node);
 					}
 				}
 				if (!page.pageInfo.hasNextPage) {
@@ -412,17 +385,60 @@ export function fetchStaticComments(terms: string[]): Promise<CommentSnapshot> {
 				after = page.pageInfo.endCursor;
 			}
 
-			return { available: true, discussions };
+			return { available: true, nodes };
 		} catch (error) {
 			if (process.env.CI) {
 				throw error;
 			}
 
-			return { available: false, discussions: new Map() };
+			return { available: false, nodes: [] };
 		}
 	})();
 
-	return cachedComments;
+	return cachedDiscussionIndex;
+}
+
+/**
+ * Fetches static GitHub Discussions comments at build time for a single page term,
+ * matching Giscus specific-term SHA-1 hashes (or exact discussion title).
+ */
+export async function fetchStaticComment(
+	term: string,
+): Promise<StaticCommentResult> {
+	const index = await fetchDiscussionIndex();
+	if (!index.available) {
+		return { available: false };
+	}
+
+	const hash = createHash("sha1").update(term).digest("hex");
+	const match = index.nodes.find(
+		(node) => node.body.includes(hash) || node.title === term,
+	);
+	if (!match) {
+		return { available: true };
+	}
+
+	const token = getToken();
+	const [owner, name] = SITE.giscus.repo.split("/");
+	if (!token || !owner || !name) {
+		return { available: false };
+	}
+
+	let threadPromise = cachedThreads.get(match.number);
+	if (!threadPromise) {
+		threadPromise = fetchDiscussionComments(owner, name, match.number, token);
+		cachedThreads.set(match.number, threadPromise);
+	}
+
+	try {
+		return { available: true, discussion: await threadPromise };
+	} catch (error) {
+		if (process.env.CI) {
+			throw error;
+		}
+
+		return { available: false };
+	}
 }
 
 async function fetchDiscussionComments(

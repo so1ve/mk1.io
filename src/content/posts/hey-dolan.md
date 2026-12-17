@@ -5,8 +5,6 @@ category: 开发相关
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/hey-dolan.html
 ---
 
-## 正文
-
 为啥要写一个新的博客系统呢？这篇文章会介绍我的心路历程（bushi
 
 ## 起因

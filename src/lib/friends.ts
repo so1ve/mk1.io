@@ -1,6 +1,7 @@
 import { parse as parseYaml } from "yaml";
 
 import friendsRaw from "../data/friends.yaml?raw";
+import { formatHost } from "./format";
 
 export interface Friend {
 	name: string;
@@ -24,20 +25,13 @@ export function getFriends(): Friend[] {
 		return cached;
 	}
 	const parsed = (parseYaml(friendsRaw) as RawFriend[]) ?? [];
-	cached = parsed.map((item) => {
-		let host = item.url;
-		try {
-			host = new URL(item.url).hostname.replace(/^www\./, "");
-		} catch {}
-
-		return {
-			name: item.name,
-			url: item.url,
-			host,
-			avatar: item.avatar ?? null,
-			description: item.description ?? null,
-		};
-	});
+	cached = parsed.map((item) => ({
+		name: item.name,
+		url: item.url,
+		host: formatHost(item.url),
+		avatar: item.avatar ?? null,
+		description: item.description ?? null,
+	}));
 
 	return cached;
 }

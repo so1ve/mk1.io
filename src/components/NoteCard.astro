@@ -1,0 +1,93 @@
+---
+import type { NoteMonthItem } from "../lib/notes-db";
+
+export interface Props {
+	note: NoteMonthItem;
+	activeTag: string;
+	resolvedRefLabel?: string | null;
+}
+
+const { note, activeTag, resolvedRefLabel } = Astro.props;
+---
+
+<li id={`note-${note.id}`}>
+	<article class="note-item">
+		<div class="note-head">
+			<button
+				class="note-time"
+				data-copy-note={note.id}
+				data-orig-time={note.timeLabel}
+				type="button"
+				title="Copy permalink"
+			>
+				<span class="note-date-day">{note.dayLabel}</span>
+				<span class="note-date-hm">{note.timeLabel}</span>
+			</button>
+			{
+				note.tags.length > 0 && (
+					<div class="note-tags">
+						{note.tags.map((tag) => (
+							<a
+								class:list={["note-tag", activeTag === tag && "is-on"]}
+								href={
+									activeTag === tag
+										? "/notes"
+										: `/notes?tag=${encodeURIComponent(tag)}`
+								}
+							>
+								#{tag}
+							</a>
+						))}
+					</div>
+				)
+			}
+		</div>
+
+		<div class="note-body">
+			{
+				note.quote && (
+					<blockquote class="note-quote">
+						<p>"{note.quote.text}"</p>
+						<a
+							class="note-quote-src"
+							href={note.quote.url}
+							target="_blank"
+							rel="noopener"
+						>
+							{note.quote.source} ↗
+						</a>
+					</blockquote>
+				)
+			}
+			{note.bodyHtml && <Fragment set:html={note.bodyHtml} />}
+			{
+				note.media.length > 0 && (
+					<div class:list={["note-media", note.media.length > 1 && "is-pair"]}>
+						{note.media.map((m) => (
+							<button
+								class="note-shot"
+								data-zoom-src={m.url}
+								data-zoom-alt={m.alt ?? ""}
+								type="button"
+							>
+								<img
+									src={m.url}
+									alt={m.alt ?? ""}
+									loading="lazy"
+									decoding="async"
+								/>
+							</button>
+						))}
+					</div>
+				)
+			}
+			{
+				note.ref && resolvedRefLabel && (
+					<a class="note-ref" href={note.ref.url}>
+						→ {resolvedRefLabel}
+					</a>
+				)
+			}
+		</div>
+	</article>
+</li>

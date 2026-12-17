@@ -27,17 +27,34 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 </BaseLayout>
 
 <script>
-	const pathEl = document.querySelector("#missing-path");
-	if (pathEl && window.location.pathname) {
-		pathEl.textContent = window.location.pathname;
-	}
+	import { hash2, onPageLoad } from "../scripts/chrome";
 
-	const canvas = document.querySelector<HTMLCanvasElement>("#canvas-404");
-	const ctx = canvas?.getContext("2d");
+	onPageLoad((signal) => {
+		const pathEl = document.querySelector("#missing-path");
+		if (pathEl && window.location.pathname) {
+			pathEl.textContent = window.location.pathname;
+		}
 
-	if (canvas && ctx) {
+		const canvas = document.querySelector<HTMLCanvasElement>("#canvas-404");
+		const ctx = canvas?.getContext("2d");
+
+		if (!canvas || !ctx) {
+			return;
+		}
 		const el = canvas;
 		const c2d = ctx;
+		let activeRaf: number | null = null;
+		signal.addEventListener(
+			"abort",
+			() => {
+				if (activeRaf !== null) {
+					cancelAnimationFrame(activeRaf);
+					activeRaf = null;
+				}
+			},
+			{ once: true },
+		);
+
 		interface Dot {
 			ox: number;
 			oy: number;
@@ -55,16 +72,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 		let H = 216;
 		let dpr = 2;
 		const pointer = { x: -999, y: -999, active: false };
-		let rafId: number | null = null;
-
-		function hash2(x: number, y: number, period: number, seed: number) {
-			const ix = ((x % period) + period) % period;
-			const iy = ((y % period) + period) % period;
-			let n = (ix * 374_761_393 + iy * 668_265_263 + seed * 1_442_695_041) | 0;
-			n = (n ^ (n >>> 13)) * 1_274_126_177;
-
-			return ((n ^ (n >>> 16)) >>> 0) / 4_294_967_296;
-		}
 
 		function drawFrame() {
 			c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -110,11 +117,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 				c2d.fill();
 			}
 
-			rafId =
+			activeRaf =
 				moving || pointer.active ? requestAnimationFrame(drawFrame) : null;
 		}
 
 		function sample404() {
+			if (signal.aborted) {
+				return;
+			}
 			const rect = el.getBoundingClientRect();
 			W = Math.max(320, Math.round(rect.width || 540));
 			H = Math.max(180, Math.round(rect.height || 216));
@@ -160,35 +170,39 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 		}
 
 		function kick() {
-			if (!rafId) {
-				rafId = requestAnimationFrame(drawFrame);
+			if (activeRaf === null) {
+				activeRaf = requestAnimationFrame(drawFrame);
 			}
 		}
 
-		canvas.addEventListener("pointermove", (event) => {
-			const r = canvas.getBoundingClientRect();
+		el.addEventListener("pointermove", (event) => {
+			const r = el.getBoundingClientRect();
 			pointer.x = event.clientX - r.left;
 			pointer.y = event.clientY - r.top;
 			pointer.active = true;
 			kick();
 		});
 
-		canvas.addEventListener("pointerleave", () => {
+		el.addEventListener("pointerleave", () => {
 			pointer.active = false;
 			kick();
 		});
 
-		window.addEventListener("mk-theme-change", () => {
-			if (dots.length > 0) {
-				drawFrame();
-			}
-		});
-		window.addEventListener("resize", sample404);
+		window.addEventListener(
+			"mk-theme-change",
+			() => {
+				if (dots.length > 0) {
+					drawFrame();
+				}
+			},
+			{ signal },
+		);
+		window.addEventListener("resize", sample404, { signal });
 
 		if (document.fonts?.ready) {
 			document.fonts.ready.then(sample404);
 		} else {
 			sample404();
 		}
-	}
+	});
 </script>

@@ -1,11 +1,16 @@
 ---
+import ExhibitCard from "../components/ExhibitCard.astro";
+import PageHeader from "../components/PageHeader.astro";
 import { OTHER_WORK } from "../data/projects";
 import { SITE } from "../data/site";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { languageIconSvg } from "../lib/lang-icons";
 
-const rustIcon = languageIconSvg("Rust");
-const tsIcon = languageIconSvg("TypeScript");
+const PROJECT_FILTERS = [
+	{ key: "All", label: "All", count: 5 },
+	{ key: "wayland", label: "Wayland", count: 2 },
+	{ key: "vue", label: "Vue", count: 1 },
+	{ key: "tooling", label: "Tooling", count: 2 },
+] as const;
 
 const volarSfcHtml = [
 	'<span class="volar-file">App.vue</span>',
@@ -30,88 +35,45 @@ const volarTsHtml = [
 	activeNav="projects"
 >
 	<section class="paper-plate">
-		<div class="page-head">
-			<h1 class="page-h1">Projects</h1>
-			<div class="page-meta">
-				<a
-					href={`${SITE.githubUrl}?tab=repositories`}
-					target="_blank"
-					rel="noopener"
-				>
-					All repos on GitHub ↗
-				</a>
-			</div>
-		</div>
+		<PageHeader title="Projects">
+			<a
+				href={`${SITE.githubUrl}?tab=repositories`}
+				target="_blank"
+				rel="noopener"
+			>
+				All repos on GitHub ↗
+			</a>
+		</PageHeader>
 
 		<nav class="cat-nav" aria-label="Project domains">
 			<div class="cat-row" id="proj-cat-row">
-				<button
-					class="cat-btn"
-					data-pcat="All"
-					aria-current="page"
-					type="button"
-				>
-					All<span>5</span>
-				</button>
-				<button
-					class="cat-btn"
-					data-pcat="wayland"
-					aria-current="false"
-					type="button"
-				>
-					Wayland<span>2</span>
-				</button>
-				<button
-					class="cat-btn"
-					data-pcat="vue"
-					aria-current="false"
-					type="button"
-				>
-					Vue<span>1</span>
-				</button>
-				<button
-					class="cat-btn"
-					data-pcat="tooling"
-					aria-current="false"
-					type="button"
-				>
-					Tooling<span>2</span>
-				</button>
+				{
+					PROJECT_FILTERS.map((filter) => (
+						<button
+							class="cat-btn"
+							data-pcat={filter.key}
+							aria-current={filter.key === "All" ? "page" : "false"}
+							type="button"
+						>
+							{filter.label}
+							<span>{filter.count}</span>
+						</button>
+					))
+				}
 			</div>
 		</nav>
 
 		<div class="exhibit-grid" id="exhibit-grid">
-			<!-- Exhibit 01: Latchshot -->
-			<article class="exhibit-card is-wide" data-pcat="wayland">
-				<div class="exhibit-info">
-					<div>
-						<h2 class="exhibit-title">
-							<span class="exhibit-owner">so1ve/</span>latchshot
-						</h2>
-						<p class="exhibit-desc">
-							Window-aware screenshot tool for Wayland.
-						</p>
-					</div>
-					<div class="exhibit-foot">
-						<div class="proj-meta">
-							<span class="proj-meta-item proj-meta-lang">
-								<Fragment set:html={rustIcon} />Rust
-							</span>
-						</div>
-						<div class="exhibit-actions">
-							<a class="exhibit-link" href="/posts/latchshot">Read post →</a>
-							<a
-								class="exhibit-link"
-								href="https://github.com/so1ve/latchshot"
-								target="_blank"
-								rel="noopener"
-							>
-								GitHub ↗
-							</a>
-						</div>
-					</div>
-				</div>
-
+			<ExhibitCard
+				owner="so1ve"
+				name="latchshot"
+				description="Window-aware screenshot tool for Wayland."
+				language="Rust"
+				category="wayland"
+				githubUrl="https://github.com/so1ve/latchshot"
+				postUrl="/posts/latchshot"
+				wide
+			>
 				<div class="toy-stage latch-wrap">
 					<div
 						class="latch-stage"
@@ -169,10 +131,17 @@ const volarTsHtml = [
 						<span>drag to crop</span>
 					</div>
 				</div>
-			</article>
+			</ExhibitCard>
 
-			<!-- Exhibit 02: Vue Language Tools -->
-			<article class="exhibit-card" data-pcat="vue">
+			<ExhibitCard
+				owner="vuejs"
+				name="language-tools"
+				description="Vue SFC language tooling based on Volar.js."
+				language="TypeScript"
+				category="vue"
+				githubUrl="https://github.com/vuejs/language-tools"
+				postUrl="/posts/1-develop-and-basics"
+			>
 				<div class="toy-stage" id="toy-volar">
 					<div class="volar-split">
 						<div class="volar-pane" set:html={volarSfcHtml} />
@@ -182,40 +151,17 @@ const volarTsHtml = [
 						<span id="volar-map">SFC 1:8 ↔ TS 1:11</span>
 					</div>
 				</div>
-				<div class="exhibit-info">
-					<div>
-						<h2 class="exhibit-title">
-							<span class="exhibit-owner">vuejs/</span>language-tools
-						</h2>
-						<p class="exhibit-desc">
-							Vue SFC language tooling based on Volar.js.
-						</p>
-					</div>
-					<div class="exhibit-foot">
-						<div class="proj-meta">
-							<span class="proj-meta-item proj-meta-lang">
-								<Fragment set:html={tsIcon} />TypeScript
-							</span>
-						</div>
-						<div class="exhibit-actions">
-							<a class="exhibit-link" href="/posts/1-develop-and-basics">
-								Read post →
-							</a>
-							<a
-								class="exhibit-link"
-								href="https://github.com/vuejs/language-tools"
-								target="_blank"
-								rel="noopener"
-							>
-								GitHub ↗
-							</a>
-						</div>
-					</div>
-				</div>
-			</article>
+			</ExhibitCard>
 
-			<!-- Exhibit 03: Clerc -->
-			<article class="exhibit-card" data-pcat="tooling">
+			<ExhibitCard
+				owner="clercjs"
+				name="clerc"
+				description="Type-safe CLI library for TypeScript."
+				language="TypeScript"
+				category="tooling"
+				githubUrl="https://github.com/clercjs/clerc"
+				postUrl="/posts/hey-clerc"
+			>
 				<div class="toy-stage" id="toy-clerc">
 					<div class="clerc-cmd">
 						<span>$ clerc build</span>
@@ -249,36 +195,16 @@ const volarTsHtml = [
 						<span>ctx.flags</span>
 					</div>
 				</div>
-				<div class="exhibit-info">
-					<div>
-						<h2 class="exhibit-title">
-							<span class="exhibit-owner">clercjs/</span>clerc
-						</h2>
-						<p class="exhibit-desc">Type-safe CLI library for TypeScript.</p>
-					</div>
-					<div class="exhibit-foot">
-						<div class="proj-meta">
-							<span class="proj-meta-item proj-meta-lang">
-								<Fragment set:html={tsIcon} />TypeScript
-							</span>
-						</div>
-						<div class="exhibit-actions">
-							<a class="exhibit-link" href="/posts/hey-clerc">Read post →</a>
-							<a
-								class="exhibit-link"
-								href="https://github.com/clercjs/clerc"
-								target="_blank"
-								rel="noopener"
-							>
-								GitHub ↗
-							</a>
-						</div>
-					</div>
-				</div>
-			</article>
+			</ExhibitCard>
 
-			<!-- Exhibit 04: Relvi -->
-			<article class="exhibit-card" data-pcat="wayland">
+			<ExhibitCard
+				owner="so1ve"
+				name="relvi"
+				description="Focused Wayland launcher in Rust."
+				language="Rust"
+				category="wayland"
+				githubUrl="https://github.com/so1ve/relvi"
+			>
 				<div class="toy-stage" id="toy-relvi">
 					<div class="relvi-bar">
 						<span class="relvi-prompt">&gt;</span>
@@ -293,35 +219,17 @@ const volarTsHtml = [
 					</div>
 					<ul class="relvi-list" id="relvi-list"></ul>
 				</div>
-				<div class="exhibit-info">
-					<div>
-						<h2 class="exhibit-title">
-							<span class="exhibit-owner">so1ve/</span>relvi
-						</h2>
-						<p class="exhibit-desc">Focused Wayland launcher in Rust.</p>
-					</div>
-					<div class="exhibit-foot">
-						<div class="proj-meta">
-							<span class="proj-meta-item proj-meta-lang">
-								<Fragment set:html={rustIcon} />Rust
-							</span>
-						</div>
-						<div class="exhibit-actions">
-							<a
-								class="exhibit-link"
-								href="https://github.com/so1ve/relvi"
-								target="_blank"
-								rel="noopener"
-							>
-								GitHub ↗
-							</a>
-						</div>
-					</div>
-				</div>
-			</article>
+			</ExhibitCard>
 
-			<!-- Exhibit 05: Firn -->
-			<article class="exhibit-card" data-pcat="tooling">
+			<ExhibitCard
+				owner="so1ve"
+				name="firn"
+				description="Nix binary cache backed by GHCR and D1."
+				language="TypeScript"
+				category="tooling"
+				githubUrl="https://github.com/so1ve/firn"
+				postUrl="/posts/firn"
+			>
 				<div class="toy-stage" id="toy-firn">
 					<div class="firn-nodes">
 						<div class="firn-node" data-fstep="0">
@@ -341,33 +249,7 @@ const volarTsHtml = [
 						<button class="firn-btn" id="firn-run" type="button">Replay</button>
 					</div>
 				</div>
-				<div class="exhibit-info">
-					<div>
-						<h2 class="exhibit-title">
-							<span class="exhibit-owner">so1ve/</span>firn
-						</h2>
-						<p class="exhibit-desc">Nix binary cache backed by GHCR and D1.</p>
-					</div>
-					<div class="exhibit-foot">
-						<div class="proj-meta">
-							<span class="proj-meta-item proj-meta-lang">
-								<Fragment set:html={tsIcon} />TypeScript
-							</span>
-						</div>
-						<div class="exhibit-actions">
-							<a class="exhibit-link" href="/posts/firn">Read post →</a>
-							<a
-								class="exhibit-link"
-								href="https://github.com/so1ve/firn"
-								target="_blank"
-								rel="noopener"
-							>
-								GitHub ↗
-							</a>
-						</div>
-					</div>
-				</div>
-			</article>
+			</ExhibitCard>
 		</div>
 	</section>
 
@@ -401,310 +283,4 @@ const volarTsHtml = [
 	</section>
 </BaseLayout>
 
-<script>
-	const grid = document.querySelector<HTMLElement>("#exhibit-grid");
-	const catRow = document.querySelector<HTMLElement>("#proj-cat-row");
-	const latchStage = document.querySelector<HTMLElement>("#toy-latch");
-	const reticle = document.querySelector<HTMLElement>("#latch-reticle");
-	const latchTag = document.querySelector<HTMLElement>("#latch-tag");
-	const latchStatus = document.querySelector<HTMLElement>("#latch-status");
-
-	let snapDefaultLatch = () => {};
-
-	if (latchStage && reticle && latchTag && latchStatus) {
-		const stageEl = latchStage;
-		const reticleEl = reticle;
-		const tagEl = latchTag;
-		const statusEl = latchStatus;
-		const wins = [...stageEl.querySelectorAll<HTMLElement>(".latch-win")];
-		let dragging = false;
-		let dragOrigin: { x: number; y: number } | null = null;
-
-		function placeReticle(
-			x: number,
-			y: number,
-			w: number,
-			h: number,
-			label: string,
-		) {
-			reticleEl.style.left = `${Math.round(x)}px`;
-			reticleEl.style.top = `${Math.round(y)}px`;
-			reticleEl.style.width = `${Math.round(w)}px`;
-			reticleEl.style.height = `${Math.round(h)}px`;
-			reticleEl.classList.toggle("tag-inside", y < 24);
-			tagEl.textContent = `${Math.round(w)}×${Math.round(h)} ${label}`;
-		}
-
-		function snapToWin(win: HTMLElement | undefined) {
-			if (!win) {
-				return;
-			}
-			const sr = stageEl.getBoundingClientRect();
-			const wr = win.getBoundingClientRect();
-			if (!sr.width || !wr.width) {
-				return;
-			}
-			placeReticle(
-				wr.left - sr.left,
-				wr.top - sr.top,
-				wr.width,
-				wr.height,
-				win.dataset.wname ?? "window",
-			);
-		}
-
-		snapDefaultLatch = () => snapToWin(wins[2]);
-		requestAnimationFrame(snapDefaultLatch);
-		window.addEventListener("resize", snapDefaultLatch);
-
-		stageEl.addEventListener("pointermove", (event) => {
-			const sr = stageEl.getBoundingClientRect();
-			const mx = Math.max(0, Math.min(sr.width, event.clientX - sr.left));
-			const my = Math.max(0, Math.min(sr.height, event.clientY - sr.top));
-			if (dragging && dragOrigin) {
-				const x = Math.min(dragOrigin.x, mx);
-				const y = Math.min(dragOrigin.y, my);
-				const w = Math.max(12, Math.abs(mx - dragOrigin.x));
-				const h = Math.max(12, Math.abs(my - dragOrigin.y));
-				placeReticle(x, y, w, h, "region");
-				statusEl.textContent = "dragging crop";
-
-				return;
-			}
-			for (const w of wins) {
-				const r = w.getBoundingClientRect();
-				if (
-					event.clientX >= r.left &&
-					event.clientX <= r.right &&
-					event.clientY >= r.top &&
-					event.clientY <= r.bottom
-				) {
-					snapToWin(w);
-					statusEl.textContent = "window snap";
-					break;
-				}
-			}
-		});
-
-		stageEl.addEventListener("pointerdown", (event) => {
-			const sr = stageEl.getBoundingClientRect();
-			dragging = true;
-			dragOrigin = { x: event.clientX - sr.left, y: event.clientY - sr.top };
-			reticleEl.classList.add("is-dragging");
-			stageEl.setPointerCapture(event.pointerId);
-		});
-
-		stageEl.addEventListener("pointerup", () => {
-			if (!dragging) {
-				return;
-			}
-			dragging = false;
-			reticleEl.classList.remove("is-dragging");
-			statusEl.textContent = `captured ${(tagEl.textContent ?? "").split(" ")[0]}`;
-		});
-	}
-
-	if (grid && catRow) {
-		const cards = [...grid.querySelectorAll<HTMLElement>(".exhibit-card")];
-		catRow.addEventListener("click", (event) => {
-			const btn = (
-				event.target as HTMLElement | null
-			)?.closest<HTMLButtonElement>("[data-pcat]");
-			if (!btn?.dataset.pcat) {
-				return;
-			}
-			const cat = btn.dataset.pcat;
-			for (const b of catRow.querySelectorAll<HTMLButtonElement>(".cat-btn")) {
-				b.setAttribute("aria-current", b === btn ? "page" : "false");
-			}
-			const visible: HTMLElement[] = [];
-			for (const c of cards) {
-				const match = cat === "All" || c.dataset.pcat === cat;
-				c.hidden = !match;
-				c.classList.remove("is-wide");
-				if (match) {
-					visible.push(c);
-				}
-			}
-			if (visible.length % 2 === 1) {
-				visible[0]?.classList.add("is-wide");
-			}
-			requestAnimationFrame(snapDefaultLatch);
-		});
-	}
-
-	// Vue Language Tools token map
-	const volarStage = document.querySelector<HTMLElement>("#toy-volar");
-	const volarMap = document.querySelector<HTMLElement>("#volar-map");
-	if (volarStage && volarMap) {
-		const vStage = volarStage;
-		const vMap = volarMap;
-		const PAIR_LOC: Record<string, string> = {
-			props: "SFC 1:8 ↔ TS 1:11",
-			click: "SFC 2:10 ↔ TS 2:10",
-			count: "SFC 3:6 ↔ TS 3:12",
-		};
-		function selectPair(pair: string | undefined) {
-			if (!pair) {
-				return;
-			}
-			for (const tok of vStage.querySelectorAll<HTMLElement>(".volar-tok")) {
-				tok.classList.toggle("is-on", tok.dataset.pair === pair);
-			}
-			vMap.textContent = PAIR_LOC[pair] ?? "";
-		}
-		vStage.addEventListener("mouseover", (event) => {
-			const tok = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-				".volar-tok",
-			);
-			if (tok) {
-				selectPair(tok.dataset.pair);
-			}
-		});
-		vStage.addEventListener("click", (event) => {
-			const tok = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-				".volar-tok",
-			);
-			if (tok) {
-				selectPair(tok.dataset.pair);
-			}
-		});
-	}
-
-	// Clerc live flag parser
-	const clercStage = document.querySelector<HTMLElement>("#toy-clerc");
-	const clercOut = document.querySelector<HTMLElement>("#clerc-out");
-	if (clercStage && clercOut) {
-		const cOut = clercOut;
-		const state: Record<string, boolean> = {
-			watch: true,
-			port: true,
-			prod: false,
-		};
-		function renderClerc() {
-			const portVal = state.port ? "3000" : "5173";
-			const modeVal = state.prod ? '"production"' : '"development"';
-			cOut.innerHTML =
-				"{\n" +
-				`  <span class="tok-prop">watch</span>: <span class="tok-kwd">${String(state.watch)}</span>,\n` +
-				`  <span class="tok-prop">port</span>:  <span class="tok-num">${portVal}</span>,\n` +
-				`  <span class="tok-prop">mode</span>:  <span class="tok-str">${modeVal}</span>\n` +
-				"}";
-		}
-		clercStage.addEventListener("click", (event) => {
-			const btn = (
-				event.target as HTMLElement | null
-			)?.closest<HTMLButtonElement>(".clerc-flag");
-			const key = btn?.dataset.flag;
-			if (!btn || !key) {
-				return;
-			}
-			state[key] = !state[key];
-			btn.setAttribute("aria-pressed", String(state[key]));
-			renderClerc();
-		});
-		renderClerc();
-	}
-
-	// Relvi fuzzy launcher
-	const relviInput = document.querySelector<HTMLInputElement>("#relvi-input");
-	const relviList = document.querySelector<HTMLElement>("#relvi-list");
-	if (relviInput && relviList) {
-		const rList = relviList;
-		const APPS = [
-			{ name: "Ghostty", hint: "terminal" },
-			{ name: "Latchshot", hint: "screenshot" },
-			{ name: "Incipit", hint: "writing" },
-			{ name: "Chrome", hint: "browser" },
-		];
-		function fuzzyNodes(text: string, query: string): Node[] | null {
-			if (!query) {
-				return [document.createTextNode(text)];
-			}
-			let qi = 0;
-			const q = query.toLowerCase();
-			const nodes: Node[] = [];
-			for (const ch of text) {
-				if (qi < q.length && ch.toLowerCase() === q[qi]) {
-					const mark = document.createElement("mark");
-					mark.textContent = ch;
-					nodes.push(mark);
-					qi++;
-				} else {
-					nodes.push(document.createTextNode(ch));
-				}
-			}
-
-			return qi === q.length ? nodes : null;
-		}
-		function renderRelvi(raw: string) {
-			const term = raw.trim();
-			const rows: HTMLLIElement[] = [];
-			for (const app of APPS) {
-				const nameNodes = fuzzyNodes(app.name, term);
-				const hintNodes = fuzzyNodes(app.hint, term);
-				if (!term || nameNodes || hintNodes) {
-					const li = document.createElement("li");
-					li.className = rows.length === 0 ? "relvi-row is-top" : "relvi-row";
-					const left = document.createElement("span");
-					for (const node of nameNodes ?? [document.createTextNode(app.name)]) {
-						left.appendChild(node);
-					}
-					const right = document.createElement("span");
-					for (const node of hintNodes ?? [document.createTextNode(app.hint)]) {
-						right.appendChild(node);
-					}
-					li.appendChild(left);
-					li.appendChild(right);
-					rows.push(li);
-				}
-			}
-			if (rows.length === 0) {
-				const li = document.createElement("li");
-				li.className = "relvi-row";
-				li.innerHTML = "<span>No matches</span><span>0</span>";
-				rows.push(li);
-			}
-			rList.replaceChildren(...rows);
-		}
-		relviInput.addEventListener("input", () => renderRelvi(relviInput.value));
-		renderRelvi("");
-	}
-
-	// Firn Nix cache request trace
-	const firnRun = document.querySelector("#firn-run");
-	const firnStatus = document.querySelector("#firn-status");
-	if (firnRun && firnStatus) {
-		const firnNodes = [...document.querySelectorAll("[data-fstep]")];
-		const firnEdges = [...document.querySelectorAll("[data-fedge]")];
-		let timers: number[] = [];
-		firnRun.addEventListener("click", () => {
-			for (const id of timers) {
-				window.clearTimeout(id);
-			}
-			timers = [];
-			function setStep(idx: number) {
-				for (const [i, n] of firnNodes.entries()) {
-					n.classList.toggle("is-lit", i === idx);
-				}
-				for (const [i, ed] of firnEdges.entries()) {
-					ed.classList.toggle("is-lit", i === idx - 1);
-				}
-			}
-			setStep(0);
-			firnStatus.textContent = "GET /9a7f…narinfo";
-			timers.push(
-				window.setTimeout(() => {
-					setStep(1);
-					firnStatus.textContent = "D1 lookup → sha256:8e4c…";
-				}, 280),
-			);
-			timers.push(
-				window.setTimeout(() => {
-					setStep(2);
-					firnStatus.textContent = "200 HIT 12ms → 302 ghcr.io";
-				}, 600),
-			);
-		});
-	}
-</script>
+<script src="../scripts/projects.ts"></script>

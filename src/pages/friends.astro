@@ -1,5 +1,7 @@
 ---
 import FriendAvatar from "../components/FriendAvatar.astro";
+import PageHeader from "../components/PageHeader.astro";
+import StaticComments from "../components/StaticComments.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getFriends } from "../lib/friends";
 import { COPY_SVG } from "../lib/icons";
@@ -11,7 +13,7 @@ const selfYaml = [
 	'name: "Ray"',
 	'url: "https://mk1.io"',
 	'description: "Never say never."',
-	'avatar: "https://img.mk1.io/img/avatar.png"',
+	'avatar: "https://mk1.io/images/avatar.webp"',
 ].join("\n");
 ---
 
@@ -21,17 +23,14 @@ const selfYaml = [
 	activeNav="friends"
 >
 	<section class="paper-plate">
-		<div class="page-head">
-			<h1 class="page-h1">Friends</h1>
-			<div class="page-meta">
-				<span>{friends.length} sites</span>
-			</div>
-		</div>
+		<PageHeader title="Friends">
+			<span>{friends.length} sites</span>
+		</PageHeader>
 
 		<div class="prose" style="margin-top: 1.5rem;">
 			<pre
 				style="margin: 0;"
-				data-language="yaml"><span class="code-lang" aria-hidden="true"><Fragment set:html={yamlIcon} />friends.yaml</span><button class="copy-code" data-copy-raw={selfYaml} type="button" aria-label="Copy code" title="Copy code"><Fragment set:html={COPY_SVG} /></button><code><span class="code-line"><span class="tok-prop">name</span>: <span class="tok-str">"Ray"</span></span><span class="code-line"><span class="tok-prop">url</span>: <span class="tok-str">"https://mk1.io"</span></span><span class="code-line"><span class="tok-prop">description</span>: <span class="tok-str">"Never say never."</span></span><span class="code-line"><span class="tok-prop">avatar</span>: <span class="tok-str">"https://img.mk1.io/img/avatar.png"</span></span></code></pre>
+				data-language="yaml"><span class="code-lang" aria-hidden="true"><Fragment set:html={yamlIcon} />friends.yaml</span><button class="copy-code" data-copy-raw={selfYaml} type="button" aria-label="Copy code" title="Copy code"><Fragment set:html={COPY_SVG} /></button><code><span class="code-line"><span class="tok-prop">name</span>: <span class="tok-str">"Ray"</span></span><span class="code-line"><span class="tok-prop">url</span>: <span class="tok-str">"https://mk1.io"</span></span><span class="code-line"><span class="tok-prop">description</span>: <span class="tok-str">"Never say never."</span></span><span class="code-line"><span class="tok-prop">avatar</span>: <span class="tok-str">"https://mk1.io/images/avatar.webp"</span></span></code></pre>
 		</div>
 	</section>
 
@@ -67,4 +66,8 @@ const selfYaml = [
 			}
 		</div>
 	</section>
+
+	<div class="plate-seam" aria-hidden="true"></div>
+
+	<StaticComments discussionTerm="friends" />
 </BaseLayout>

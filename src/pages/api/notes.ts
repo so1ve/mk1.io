@@ -1,17 +1,12 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 
+import { formatHost, normalizeTag, parseHttpUrl } from "../../lib/format";
 import type { NoteMedia, NoteQuote, NoteRef } from "../../lib/notes-db";
 import { insertCliNote } from "../../lib/notes-db";
 import { renderPlainNoteHtml, verifySecret } from "../../lib/telegram";
 
 export const prerender = false;
-
-const json = (body: unknown, status = 200): Response =>
-	new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json; charset=utf-8" },
-	});
 
 interface CreateNotePayload {
 	text?: unknown;
@@ -19,22 +14,6 @@ interface CreateNotePayload {
 	media?: unknown;
 	quote?: unknown;
 	ref?: unknown;
-}
-
-function safeHttpUrl(raw: unknown): string | null {
-	if (typeof raw !== "string") {
-		return null;
-	}
-	try {
-		const url = new URL(raw.trim());
-		if (url.protocol !== "http:" && url.protocol !== "https:") {
-			return null;
-		}
-
-		return url.href;
-	} catch {
-		return null;
-	}
 }
 
 function safeRefUrl(raw: unknown): string | null {
@@ -46,7 +25,7 @@ function safeRefUrl(raw: unknown): string | null {
 		return trimmed;
 	}
 
-	return safeHttpUrl(trimmed);
+	return parseHttpUrl(trimmed);
 }
 
 export const POST: APIRoute = async ({ request }) => {
@@ -56,19 +35,19 @@ export const POST: APIRoute = async ({ request }) => {
 		: null;
 	const valid = await verifySecret(token, env.NOTES_API_TOKEN);
 	if (!valid) {
-		return json({ error: "Unauthorized" }, 401);
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
 	let payload: CreateNotePayload;
 	try {
 		payload = await request.json();
 	} catch {
-		return json({ error: "Invalid JSON" }, 400);
+		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
 
 	const text = typeof payload.text === "string" ? payload.text.trim() : "";
 	if (!text) {
-		return json({ error: "text is required" }, 400);
+		return Response.json({ error: "text is required" }, { status: 400 });
 	}
 
 	const tags = Array.isArray(payload.tags)
@@ -76,12 +55,7 @@ export const POST: APIRoute = async ({ request }) => {
 				...new Set(
 					payload.tags
 						.filter((t): t is string => typeof t === "string")
-						.map((t) =>
-							t
-								.replace(/^#/, "")
-								.trim()
-								.replace(/[A-Z]+/g, (m) => m.toLowerCase()),
-						)
+						.map(normalizeTag)
 						.filter(Boolean),
 				),
 			]
@@ -93,7 +67,7 @@ export const POST: APIRoute = async ({ request }) => {
 					return [];
 				}
 				const candidate = m as NoteMedia;
-				const url = safeHttpUrl(candidate.url);
+				const url = parseHttpUrl(candidate.url);
 				if (!url || typeof candidate.key !== "string") {
 					return [];
 				}
@@ -117,14 +91,14 @@ export const POST: APIRoute = async ({ request }) => {
 	let quote: NoteQuote | null = null;
 	if (typeof payload.quote === "object" && payload.quote !== null) {
 		const rawQuote = payload.quote as NoteQuote;
-		const quoteUrl = safeHttpUrl(rawQuote.url);
+		const quoteUrl = parseHttpUrl(rawQuote.url);
 		if (typeof rawQuote.text === "string" && quoteUrl) {
 			quote = {
 				text: rawQuote.text.trim(),
 				source:
 					typeof rawQuote.source === "string" && rawQuote.source.trim()
 						? rawQuote.source.trim()
-						: new URL(quoteUrl).hostname.replace(/^www\./, ""),
+						: formatHost(quoteUrl),
 				url: quoteUrl,
 			};
 		}
@@ -149,5 +123,5 @@ export const POST: APIRoute = async ({ request }) => {
 		ref,
 	});
 
-	return json({ ok: true, id: record.id }, 201);
+	return Response.json({ ok: true, id: record.id }, { status: 201 });
 };

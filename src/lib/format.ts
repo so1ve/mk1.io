@@ -58,6 +58,47 @@ export function formatNoteParts(unixSeconds: number) {
 	};
 }
 
+export const normalizeTag = (raw: string): string =>
+	raw
+		.replace(/^#/, "")
+		.trim()
+		.replace(/[A-Z]+/g, (m) => m.toLowerCase());
+
+export function parseHttpUrl(
+	raw: unknown,
+	allowBareHost = false,
+): string | null {
+	if (typeof raw !== "string") {
+		return null;
+	}
+	const trimmed = raw.trim();
+	if (!trimmed) {
+		return null;
+	}
+	const candidate =
+		allowBareHost && !/^https?:\/\//i.test(trimmed)
+			? `https://${trimmed}`
+			: trimmed;
+	try {
+		const url = new URL(candidate);
+		if (url.protocol !== "http:" && url.protocol !== "https:") {
+			return null;
+		}
+
+		return url.href;
+	} catch {
+		return null;
+	}
+}
+
+export function formatHost(url: string): string {
+	try {
+		return new URL(url).hostname.replace(/^www\./, "");
+	} catch {
+		return url;
+	}
+}
+
 export const escapeHtml = (text: string): string =>
 	text
 		.replaceAll("&", "&amp;")

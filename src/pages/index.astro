@@ -2,12 +2,12 @@
 import ContributionCalendar from "../components/ContributionCalendar.astro";
 import FriendAvatar from "../components/FriendAvatar.astro";
 import ProjectCard from "../components/ProjectCard.astro";
+import SocialLinks from "../components/SocialLinks.astro";
 import { SITE } from "../data/site";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { formatDate } from "../lib/format";
 import { getFriends } from "../lib/friends";
 import { fetchContributions, fetchPinnedProjects } from "../lib/github";
-import { remixIconSvg } from "../lib/icons";
 import { getPublishedPosts } from "../lib/posts";
 
 const [contributions, pinned, posts] = await Promise.all([
@@ -20,11 +20,6 @@ const friends = getFriends();
 const leadPost = posts[0];
 const recentPosts = posts.slice(1, 6);
 const inlineFriends = friends.slice(0, 12);
-
-const githubIcon = remixIconSvg("github-line");
-const xIcon = remixIconSvg("twitter-x-line");
-const rssIcon = remixIconSvg("rss-line");
-const sponsorIcon = remixIconSvg("heart-line");
 ---
 
 <BaseLayout activeNav="home">
@@ -45,40 +40,7 @@ const sponsorIcon = remixIconSvg("heart-line");
 							{SITE.name}<span>{SITE.handle}</span>
 						</h1>
 						<p class="cover-bio">{SITE.bio}</p>
-						<div class="cover-links">
-							<a
-								class="cover-link"
-								href={SITE.githubUrl}
-								target="_blank"
-								rel="noopener"
-							>
-								<Fragment set:html={githubIcon} />
-								<span>GitHub</span>
-							</a>
-							<a
-								class="cover-link"
-								href={SITE.xUrl}
-								target="_blank"
-								rel="noopener"
-								aria-label="X"
-								title="X"
-							>
-								<Fragment set:html={xIcon} />
-							</a>
-							<a class="cover-link" href="/rss.xml">
-								<Fragment set:html={rssIcon} />
-								<span>RSS</span>
-							</a>
-							<a
-								class="cover-link"
-								href={SITE.sponsorUrl}
-								target="_blank"
-								rel="noopener"
-							>
-								<Fragment set:html={sponsorIcon} />
-								<span>Sponsor</span>
-							</a>
-						</div>
+						<SocialLinks items={["github", "x", "rss", "sponsor"]} />
 					</div>
 				</div>
 			</div>

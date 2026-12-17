@@ -88,14 +88,16 @@ export function generateNoteId(
 	return suffix === undefined ? base : `${base}-${suffix}`;
 }
 
+const NOTE_COLUMNS =
+	"id, tg_message_id, media_group_id, created_at, updated_at, body_text, body_html, tags_json, media_json, quote_json, ref_json";
+
 export async function listNotes(
 	db: D1Database,
 	limit = 200,
 ): Promise<NoteRecord[]> {
 	const result = await db
 		.prepare(
-			`SELECT id, tg_message_id, media_group_id, created_at, updated_at,
-			        body_text, body_html, tags_json, media_json, quote_json, ref_json
+			`SELECT ${NOTE_COLUMNS}
 			 FROM notes
 			 ORDER BY created_at DESC, id DESC
 			 LIMIT ?`,
@@ -112,8 +114,7 @@ export async function findNoteByMediaGroupId(
 ): Promise<NoteRecord | null> {
 	const row = await db
 		.prepare(
-			`SELECT id, tg_message_id, media_group_id, created_at, updated_at,
-			        body_text, body_html, tags_json, media_json, quote_json, ref_json
+			`SELECT ${NOTE_COLUMNS}
 			 FROM notes
 			 WHERE media_group_id = ?
 			 LIMIT 1`,
@@ -124,17 +125,20 @@ export async function findNoteByMediaGroupId(
 	return row ? mapRow(row) : null;
 }
 
-export interface UpsertTelegramNoteInput {
-	tgMessageId: number;
-	mediaGroupId: string | null;
+export interface NoteContentInput {
 	createdAt: number;
-	updatedAt: number;
 	bodyText: string;
 	bodyHtml: string;
 	tags: string[];
 	media: NoteMedia[];
 	quote: NoteQuote | null;
 	ref: NoteRef | null;
+}
+
+export interface UpsertTelegramNoteInput extends NoteContentInput {
+	tgMessageId: number;
+	mediaGroupId: string | null;
+	updatedAt: number;
 }
 
 export async function upsertTelegramNote(
@@ -150,10 +154,8 @@ export async function upsertTelegramNote(
 	if (input.mediaGroupId) {
 		await db
 			.prepare(
-				`INSERT INTO notes (
-					id, tg_message_id, media_group_id, created_at, updated_at,
-					body_text, body_html, tags_json, media_json, quote_json, ref_json
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				`INSERT INTO notes (${NOTE_COLUMNS})
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(media_group_id) DO UPDATE SET
 					tg_message_id = CASE
 						WHEN excluded.body_text != '' THEN excluded.tg_message_id
@@ -198,10 +200,8 @@ export async function upsertTelegramNote(
 
 	await db
 		.prepare(
-			`INSERT INTO notes (
-				id, tg_message_id, media_group_id, created_at, updated_at,
-				body_text, body_html, tags_json, media_json, quote_json, ref_json
-			) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
+			`INSERT INTO notes (${NOTE_COLUMNS})
+			 VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(tg_message_id) DO UPDATE SET
 				updated_at = MAX(notes.updated_at, excluded.updated_at),
 				body_text = excluded.body_text,
@@ -260,28 +260,16 @@ export async function deleteNoteByTgTarget(
 	};
 }
 
-export interface InsertCliNoteInput {
-	createdAt: number;
-	bodyText: string;
-	bodyHtml: string;
-	tags: string[];
-	media: NoteMedia[];
-	quote: NoteQuote | null;
-	ref: NoteRef | null;
-}
-
 export async function insertCliNote(
 	db: D1Database,
-	input: InsertCliNoteInput,
+	input: NoteContentInput,
 ): Promise<NoteRecord> {
 	const rand = crypto.randomUUID().slice(0, 6);
 	const id = generateNoteId(input.createdAt, rand);
 	await db
 		.prepare(
-			`INSERT INTO notes (
-				id, tg_message_id, media_group_id, created_at, updated_at,
-				body_text, body_html, tags_json, media_json, quote_json, ref_json
-			) VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO notes (${NOTE_COLUMNS})
+			 VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
 			id,
@@ -311,15 +299,17 @@ export async function insertCliNote(
 	};
 }
 
+export interface NoteMonthItem extends NoteRecord {
+	dayLabel: string;
+	timeLabel: string;
+	iso: string;
+}
+
 export interface NoteMonthGroup {
 	monthKey: string;
 	monthLabel: string;
 	ghost: string;
-	items: (NoteRecord & {
-		dayLabel: string;
-		timeLabel: string;
-		iso: string;
-	})[];
+	items: NoteMonthItem[];
 }
 
 export function groupNotesByMonth(notes: NoteRecord[]): NoteMonthGroup[] {

@@ -104,25 +104,38 @@ const padSlots = Array.from({ length: padCount });
 </div>
 
 <script>
-	const grid = document.querySelector<HTMLElement>("#contrib-grid");
-	const readout = document.querySelector<HTMLElement>("#contrib-readout");
-	if (grid && readout) {
+	import { onPageLoad } from "../scripts/chrome";
+
+	onPageLoad((signal) => {
+		const grid = document.querySelector<HTMLElement>("#contrib-grid");
+		const readout = document.querySelector<HTMLElement>("#contrib-readout");
+		if (!grid || !readout) {
+			return;
+		}
 		const defaultText = grid.dataset.default ?? readout.textContent ?? "";
-		grid.addEventListener("mouseover", (event) => {
-			const cell = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-				".contrib-day",
-			);
-			if (!cell) {
-				return;
-			}
-			const count = Number(cell.dataset.count ?? 0);
-			const date = cell.dataset.date ?? "";
-			const strong = document.createElement("strong");
-			strong.textContent = `${count === 0 ? "No" : count} contribution${count === 1 ? "" : "s"}`;
-			readout.replaceChildren(strong, document.createTextNode(` on ${date}`));
-		});
-		grid.addEventListener("mouseleave", () => {
-			readout.textContent = defaultText;
-		});
-	}
+		grid.addEventListener(
+			"mouseover",
+			(event) => {
+				const cell = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+					".contrib-day",
+				);
+				if (!cell) {
+					return;
+				}
+				const count = Number(cell.dataset.count ?? 0);
+				const date = cell.dataset.date ?? "";
+				const strong = document.createElement("strong");
+				strong.textContent = `${count === 0 ? "No" : count} contribution${count === 1 ? "" : "s"}`;
+				readout.replaceChildren(strong, document.createTextNode(` on ${date}`));
+			},
+			{ signal },
+		);
+		grid.addEventListener(
+			"mouseleave",
+			() => {
+				readout.textContent = defaultText;
+			},
+			{ signal },
+		);
+	});
 </script>

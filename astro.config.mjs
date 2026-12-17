@@ -11,6 +11,9 @@ import {
 export default defineConfig({
 	site: "https://mk1.io",
 	session: false,
+	prefetch: {
+		defaultStrategy: "hover",
+	},
 	adapter: cloudflare({
 		imageService: "passthrough",
 		prerenderEnvironment: "node",

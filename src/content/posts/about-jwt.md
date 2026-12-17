@@ -5,8 +5,6 @@ category: 开发相关
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/about-jwt.html
 ---
 
-## 正文
-
 > 这可能是旧博客的最后一篇文章了，之后会使用新博客系统。
 >
 > [创客七户社](https://7hmakers.com) 征文。

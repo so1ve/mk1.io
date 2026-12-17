@@ -5,8 +5,6 @@ category: 开发相关
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/introduce-dprint.html
 ---
 
-## 正文
-
 2025.11.8：煮包变脸了，开始用 Prettier 了😭
 
 ## 前言：什么是代码格式化工具？

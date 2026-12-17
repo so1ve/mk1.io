@@ -14,48 +14,32 @@ export const prerender = false;
 
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
-const json = (body: unknown, status = 200): Response =>
-	new Response(JSON.stringify(body), {
-		status,
-		headers: { "Content-Type": "application/json; charset=utf-8" },
-	});
+const IMAGE_FORMATS = [
+	{ ext: "jpg", contentType: "image/jpeg" },
+	{ ext: "png", contentType: "image/png" },
+	{ ext: "webp", contentType: "image/webp" },
+	{ ext: "gif", contentType: "image/gif" },
+	{ ext: "avif", contentType: "image/avif" },
+] as const;
 
 function inferImageExt(
 	filePath: string,
 	mimeType?: string,
-): {
-	ext: string;
-	contentType: string;
-} {
-	const mimeMap: Record<string, string> = {
-		"image/jpeg": "jpg",
-		"image/png": "png",
-		"image/webp": "webp",
-		"image/gif": "gif",
-		"image/avif": "avif",
-	};
-	if (mimeType && mimeMap[mimeType]) {
-		return { ext: mimeMap[mimeType], contentType: mimeType };
+): { ext: string; contentType: string } {
+	const byMime = mimeType
+		? IMAGE_FORMATS.find((f) => f.contentType === mimeType)
+		: undefined;
+	if (byMime) {
+		return byMime;
 	}
-	const extMatch = /\.([a-z0-9]+)$/i.exec(filePath);
-	const rawExt = extMatch?.[1]?.toLowerCase() ?? "jpg";
-	switch (rawExt) {
-		case "png": {
-			return { ext: "png", contentType: "image/png" };
+	const rawExt = /\.([a-z0-9]+)$/i.exec(filePath)?.[1]?.toLowerCase();
+
+	return (
+		IMAGE_FORMATS.find((f) => f.ext === rawExt) ?? {
+			ext: "jpg",
+			contentType: "image/jpeg",
 		}
-		case "webp": {
-			return { ext: "webp", contentType: "image/webp" };
-		}
-		case "gif": {
-			return { ext: "gif", contentType: "image/gif" };
-		}
-		case "avif": {
-			return { ext: "avif", contentType: "image/avif" };
-		}
-		default: {
-			return { ext: "jpg", contentType: "image/jpeg" };
-		}
-	}
+	);
 }
 
 async function sha256Hex(data: ArrayBuffer): Promise<string> {
@@ -188,27 +172,27 @@ export const POST: APIRoute = async ({ request }) => {
 	const providedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
 	const valid = await verifySecret(providedSecret, env.TELEGRAM_WEBHOOK_SECRET);
 	if (!valid) {
-		return json({ error: "Unauthorized" }, 401);
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
 	let update: TelegramUpdate;
 	try {
 		update = await request.json();
 	} catch {
-		return json({ error: "Invalid JSON" }, 400);
+		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
 
 	const isEdit = Boolean(update.edited_channel_post);
 	const post = update.edited_channel_post ?? update.channel_post;
 	if (!post) {
-		return json({ ok: true, ignored: "non_channel_update" });
+		return Response.json({ ok: true, ignored: "non_channel_update" });
 	}
 
 	if (
 		!env.TELEGRAM_CHANNEL_ID ||
 		String(post.chat.id) !== String(env.TELEGRAM_CHANNEL_ID).trim()
 	) {
-		return json({ ok: true, ignored: "wrong_channel" });
+		return Response.json({ ok: true, ignored: "wrong_channel" });
 	}
 
 	const parsed = parseTelegramMessage(post);
@@ -222,7 +206,11 @@ export const POST: APIRoute = async ({ request }) => {
 		await cleanupR2Media(removed.media);
 		await deleteTelegramMessage(post.chat.id, post.message_id);
 
-		return json({ ok: true, action: "deleted", found: removed.deleted });
+		return Response.json({
+			ok: true,
+			action: "deleted",
+			found: removed.deleted,
+		});
 	}
 
 	if (parsed.action === "ignore") {
@@ -236,7 +224,7 @@ export const POST: APIRoute = async ({ request }) => {
 			if (removed.deleted) {
 				await cleanupR2Media(removed.media);
 
-				return json({ ok: true, action: "unpublished" });
+				return Response.json({ ok: true, action: "unpublished" });
 			}
 		}
 
@@ -264,12 +252,12 @@ export const POST: APIRoute = async ({ request }) => {
 						ref: null,
 					});
 
-					return json({ ok: true, action: "album_appended" });
+					return Response.json({ ok: true, action: "album_appended" });
 				}
 			}
 		}
 
-		return json({ ok: true, action: "ignored" });
+		return Response.json({ ok: true, action: "ignored" });
 	}
 
 	const uploaded = await uploadTelegramImage(post);
@@ -286,5 +274,5 @@ export const POST: APIRoute = async ({ request }) => {
 		ref: parsed.ref,
 	});
 
-	return json({ ok: true, action: isEdit ? "updated" : "created" });
+	return Response.json({ ok: true, action: isEdit ? "updated" : "created" });
 };

@@ -34,11 +34,8 @@
 	--code-inline: rgb(26 25 22 / 0.052);
 	--scrollbar-thumb: rgb(26 25 22 / 0.15);
 	--syn-kwd: #8a4a2d;
-	--syn-type: #255346;
-	--syn-func: #3a5b70;
 	--syn-str: #89464b;
 	--syn-num: #694e80;
-	--syn-cmnt: #908d84;
 	--syn-prop: #715a2d;
 	--syn-add: #216b46;
 
@@ -89,11 +86,8 @@
 	--code-inline: rgb(245 242 235 / 0.07);
 	--scrollbar-thumb: rgb(245 242 235 / 0.16);
 	--syn-kwd: #d68b6c;
-	--syn-type: #7ec0a6;
-	--syn-func: #89b6d6;
 	--syn-str: #d6969a;
 	--syn-num: #b89bd4;
-	--syn-cmnt: #737068;
 	--syn-prop: #cfb076;
 	--syn-add: #7bc79b;
 }
@@ -242,6 +236,7 @@ body {
 }
 
 .mk-nav {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 0.1rem;
@@ -277,12 +272,31 @@ body {
 	font-weight: 540;
 }
 
-.nav-item[aria-current="page"]::after {
-	content: "";
+.nav-active-bar {
 	position: absolute;
 	inset: auto 0.72rem 0;
 	height: 1.5px;
 	background: var(--accent);
+	pointer-events: none;
+	view-transition-name: nav-indicator;
+}
+
+.rail-indicator {
+	position: absolute;
+	top: 0;
+	left: 0;
+	height: 1.5px;
+	background: var(--accent);
+	pointer-events: none;
+	opacity: 0;
+	will-change: transform, width, opacity;
+}
+
+.rail-indicator.is-animated {
+	transition:
+		transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+		width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 140ms ease-out;
 }
 
 .search-cell {
@@ -326,7 +340,7 @@ body {
 		padding: 0 0.34rem;
 		font-size: 0.78125rem;
 	}
-	.nav-item[aria-current="page"]::after {
+	.nav-active-bar {
 		inset: auto 0.34rem 0;
 	}
 	.brand-btn {
@@ -863,7 +877,6 @@ body {
 	flex: none;
 }
 
-.proj-meta svg.is-fill,
 .proj-meta svg.code-lang-icon {
 	fill: currentColor;
 	opacity: 0.72;
@@ -988,6 +1001,7 @@ body {
 }
 
 .cat-row {
+	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: stretch;
@@ -1049,6 +1063,21 @@ body {
 	bottom: -1px;
 	height: 1.5px;
 	background: var(--accent);
+}
+
+.cat-row.has-rail .cat-btn[aria-current="page"]::after,
+.cat-btn:has(.cat-rail-mark)::after {
+	opacity: 0;
+}
+
+.cat-rail-mark {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -1px;
+	height: 1.5px;
+	background: var(--accent);
+	pointer-events: none;
 }
 
 .cat-btn span {
@@ -1442,25 +1471,68 @@ body {
 	object-fit: cover;
 }
 
-.note-lightbox {
-	max-width: min(92vw, 56rem);
-	padding: 6px;
-	border: 1px solid var(--rail);
-	background: var(--paper-raised);
-	box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+.lightbox {
+	max-width: min(94vw, 72rem);
+	max-height: 92dvh;
+	padding: 0;
+	overflow: visible;
+	outline: none;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	transition:
+		opacity 160ms ease-out,
+		transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.note-lightbox::backdrop {
-	background: rgb(16 15 13 / 0.56);
-	backdrop-filter: blur(4px);
+.lightbox[open] {
+	display: flex;
 }
 
-.note-lightbox img {
+@starting-style {
+	.lightbox[open] {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+
+.lightbox::backdrop {
+	background: rgb(16 15 13 / 0.82);
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+}
+
+:root[data-theme="dark"] .lightbox::backdrop {
+	background: rgb(8 8 7 / 0.88);
+}
+
+.lightbox-figure {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.7rem;
+	margin: 0;
+	min-width: 0;
+}
+
+.lightbox-img {
 	display: block;
-	max-width: 100%;
-	max-height: 82vh;
+	max-width: min(94vw, 72rem);
+	max-height: 84dvh;
 	width: auto;
 	height: auto;
+	border-radius: 3px;
+	object-fit: contain;
+	box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+	cursor: zoom-out;
+}
+
+.lightbox-caption {
+	max-width: min(90vw, 44rem);
+	color: rgb(245 242 235 / 0.82);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	text-align: center;
 }
 
 .note-code {
@@ -1668,6 +1740,10 @@ body {
 	color: var(--ink-body);
 }
 
+.prose > :first-child {
+	margin-top: 0;
+}
+
 .prose p {
 	margin-block: 1.3em;
 }
@@ -1758,6 +1834,11 @@ body {
 	height: auto;
 	margin: 1.5rem auto;
 	border: 1px solid var(--hairline);
+	cursor: zoom-in;
+}
+
+.prose a img {
+	cursor: pointer;
 }
 
 .prose kbd {
@@ -2126,21 +2207,11 @@ body {
 .tok-kwd {
 	color: var(--syn-kwd);
 }
-.tok-type {
-	color: var(--syn-type);
-}
-.tok-func {
-	color: var(--syn-func);
-}
 .tok-str {
 	color: var(--syn-str);
 }
 .tok-num {
 	color: var(--syn-num);
-}
-.tok-cmnt {
-	color: var(--syn-cmnt);
-	font-style: italic;
 }
 .tok-prop {
 	color: var(--syn-prop);
@@ -2294,6 +2365,10 @@ body {
 	grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
 	gap: 1.5rem;
 	align-items: stretch;
+}
+
+.exhibit-card.is-wide .exhibit-info {
+	order: -1;
 }
 
 .exhibit-card.is-wide[hidden] {
@@ -3305,6 +3380,10 @@ body {
 	text-decoration-color: var(--accent);
 }
 
+.about-prose + .cover-links {
+	margin-top: 1.5rem;
+}
+
 .type-specimens {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3516,8 +3595,8 @@ html:has(.search-modal[open]) {
 		0 2px 6px rgb(26 25 22 / 0.06),
 		0 22px 54px -12px rgb(26 25 22 / 0.22);
 	transition:
-		opacity 120ms ease-out,
-		transform 120ms ease-out;
+		opacity 150ms ease-out,
+		transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root[data-theme="dark"] .search-modal {
@@ -3534,7 +3613,7 @@ html:has(.search-modal[open]) {
 @starting-style {
 	.search-modal[open] {
 		opacity: 0;
-		transform: translateY(-6px);
+		transform: translateY(-6px) scale(0.985);
 	}
 }
 
@@ -3776,5 +3855,49 @@ html:has(.search-modal[open]) {
 
 	.search-hit {
 		padding: 0.65rem 0.95rem;
+	}
+}
+
+/* =====================================================================
+   VIEW TRANSITIONS — INSTANT PAGE SWAP WITH SLIDING ACTIVE BAR
+   ===================================================================== */
+::view-transition-old(root) {
+	animation: none;
+	opacity: 0;
+	mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+::view-transition-group(nav-indicator) {
+	z-index: 25;
+	animation-duration: 200ms;
+	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(nav-indicator):only-child,
+::view-transition-new(nav-indicator):only-child {
+	animation: none;
+}
+
+::view-transition-group(notes-tag-rail) {
+	z-index: 18;
+	animation-duration: 180ms;
+	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rail-indicator.is-animated,
+	.lightbox {
+		transition: none;
+	}
+
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation-duration: 0.01ms !important;
 	}
 }

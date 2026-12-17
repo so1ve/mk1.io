@@ -5,8 +5,6 @@ category: 开发相关
 legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/powerful-powershell.html
 ---
 
-## 正文
-
 打造一个强大的 PowerShell 终端。
 
 ## 注意

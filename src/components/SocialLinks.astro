@@ -1,0 +1,75 @@
+---
+import { SITE } from "../data/site";
+import { remixIconSvg } from "../lib/icons";
+
+export type SocialLinkKey = "github" | "x" | "rss" | "sponsor" | "email";
+
+export interface Props {
+	items: readonly SocialLinkKey[];
+}
+
+const { items } = Astro.props;
+
+interface LinkDef {
+	href: string;
+	label?: string;
+	ariaLabel?: string;
+	icon: string;
+	external: boolean;
+}
+
+const LINKS: Record<SocialLinkKey, LinkDef> = {
+	github: {
+		href: SITE.githubUrl,
+		label: "GitHub",
+		icon: remixIconSvg("github-line"),
+		external: true,
+	},
+	x: {
+		href: SITE.xUrl,
+		ariaLabel: "X",
+		icon: remixIconSvg("twitter-x-line"),
+		external: true,
+	},
+	rss: {
+		href: "/rss.xml",
+		label: "RSS",
+		icon: remixIconSvg("rss-line"),
+		external: false,
+	},
+	sponsor: {
+		href: SITE.sponsorUrl,
+		label: "Sponsor",
+		icon: remixIconSvg("heart-line"),
+		external: true,
+	},
+	email: {
+		href: `mailto:${SITE.email}`,
+		label: "Email",
+		icon: remixIconSvg("mail-line"),
+		external: false,
+	},
+};
+---
+
+<div class="cover-links">
+	{
+		items.map((key) => {
+			const link = LINKS[key];
+
+			return (
+				<a
+					class="cover-link"
+					href={link.href}
+					target={link.external ? "_blank" : undefined}
+					rel={link.external ? "noopener" : undefined}
+					aria-label={link.ariaLabel}
+					title={link.ariaLabel}
+				>
+					<Fragment set:html={link.icon} />
+					{link.label && <span>{link.label}</span>}
+				</a>
+			);
+		})
+	}
+</div>

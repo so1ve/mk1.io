@@ -1,15 +1,15 @@
 ---
 import { SITE } from "../data/site";
-import { formatDate } from "../lib/format";
-import type { StaticDiscussion } from "../lib/github";
+import { fetchStaticComment } from "../lib/github";
+import CommentItem from "./CommentItem.astro";
 
 export interface Props {
-	discussion?: StaticDiscussion;
-	commentsAvailable: boolean;
 	discussionTerm: string;
 }
 
-const { discussion, commentsAvailable, discussionTerm } = Astro.props;
+const { discussionTerm } = Astro.props;
+const { available: commentsAvailable, discussion } =
+	await fetchStaticComment(discussionTerm);
 const comments = discussion?.comments ?? [];
 const totalCount = discussion?.count ?? 0;
 ---
@@ -27,82 +27,7 @@ const totalCount = discussion?.count ?? 0;
 	<div id="static-comments">
 		{
 			comments.length > 0 ? (
-				comments.map((comment) => (
-					<div class="comment-item" id={`comment-${comment.id}`}>
-						<div class="comment-meta">
-							{comment.avatar && (
-								<img
-									class="comment-avatar"
-									src={comment.avatar}
-									alt=""
-									loading="lazy"
-									decoding="async"
-								/>
-							)}
-							{comment.authorUrl ? (
-								<a
-									class="comment-author"
-									href={comment.authorUrl}
-									target="_blank"
-									rel="noopener"
-								>
-									{comment.author}
-								</a>
-							) : (
-								<span class="comment-author">{comment.author}</span>
-							)}
-							<a
-								class="comment-date"
-								href={comment.url}
-								target="_blank"
-								rel="noopener"
-							>
-								{formatDate(comment.createdAt)}
-							</a>
-						</div>
-						<div class="comment-body" set:html={comment.html} />
-						{comment.replies.length > 0 && (
-							<div class="comment-replies">
-								{comment.replies.map((reply) => (
-									<div class="comment-item" id={`comment-${reply.id}`}>
-										<div class="comment-meta">
-											{reply.avatar && (
-												<img
-													class="comment-avatar"
-													src={reply.avatar}
-													alt=""
-													loading="lazy"
-													decoding="async"
-												/>
-											)}
-											{reply.authorUrl ? (
-												<a
-													class="comment-author"
-													href={reply.authorUrl}
-													target="_blank"
-													rel="noopener"
-												>
-													{reply.author}
-												</a>
-											) : (
-												<span class="comment-author">{reply.author}</span>
-											)}
-											<a
-												class="comment-date"
-												href={reply.url}
-												target="_blank"
-												rel="noopener"
-											>
-												{formatDate(reply.createdAt)}
-											</a>
-										</div>
-										<div class="comment-body" set:html={reply.html} />
-									</div>
-								))}
-							</div>
-						)}
-					</div>
-				))
+				comments.map((comment) => <CommentItem comment={comment} />)
 			) : (
 				<p class="comment-empty">
 					{commentsAvailable
@@ -126,39 +51,50 @@ const totalCount = discussion?.count ?? 0;
 </section>
 
 <script>
-	const btn = document.querySelector<HTMLButtonElement>("#giscus-toggle");
-	const live = document.querySelector<HTMLElement>("#live-giscus");
-	const stat = document.querySelector<HTMLElement>("#static-comments");
+	import { onPageLoad } from "../scripts/chrome";
 
-	if (btn && live && stat) {
+	onPageLoad((signal) => {
+		const btn = document.querySelector<HTMLButtonElement>("#giscus-toggle");
+		const live = document.querySelector<HTMLElement>("#live-giscus");
+		const stat = document.querySelector<HTMLElement>("#static-comments");
+
+		if (!btn || !live || !stat) {
+			return;
+		}
 		let mounted = false;
-		btn.addEventListener("click", () => {
-			const open = live.hidden;
-			live.hidden = !open;
-			stat.hidden = open;
-			btn.textContent = open ? "Static comments" : "Load Giscus";
+		btn.addEventListener(
+			"click",
+			() => {
+				const open = live.hidden;
+				live.hidden = !open;
+				stat.hidden = open;
+				btn.textContent = open ? "Static comments" : "Load Giscus";
 
-			if (open && !mounted) {
-				mounted = true;
-				const script = document.createElement("script");
-				script.src = "https://giscus.app/client.js";
-				script.async = true;
-				script.crossOrigin = "anonymous";
-				script.dataset.repo = live.dataset.repo ?? "";
-				script.dataset.repoId = live.dataset.repoId ?? "";
-				script.dataset.category = live.dataset.category ?? "";
-				script.dataset.categoryId = live.dataset.categoryId ?? "";
-				script.dataset.mapping = "specific";
-				script.dataset.term = live.dataset.term ?? "";
-				script.dataset.strict = "0";
-				script.dataset.reactionsEnabled = "1";
-				script.dataset.emitMetadata = "0";
-				script.dataset.inputPosition = "top";
-				script.dataset.theme =
-					document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-				script.dataset.lang = "en";
-				live.appendChild(script);
-			}
-		});
-	}
+				if (open && !mounted) {
+					mounted = true;
+					const script = document.createElement("script");
+					script.src = "https://giscus.app/client.js";
+					script.async = true;
+					script.crossOrigin = "anonymous";
+					script.dataset.repo = live.dataset.repo ?? "";
+					script.dataset.repoId = live.dataset.repoId ?? "";
+					script.dataset.category = live.dataset.category ?? "";
+					script.dataset.categoryId = live.dataset.categoryId ?? "";
+					script.dataset.mapping = "specific";
+					script.dataset.term = live.dataset.term ?? "";
+					script.dataset.strict = "0";
+					script.dataset.reactionsEnabled = "1";
+					script.dataset.emitMetadata = "0";
+					script.dataset.inputPosition = "top";
+					script.dataset.theme =
+						document.documentElement.dataset.theme === "dark"
+							? "dark"
+							: "light";
+					script.dataset.lang = "en";
+					live.appendChild(script);
+				}
+			},
+			{ signal },
+		);
+	});
 </script>

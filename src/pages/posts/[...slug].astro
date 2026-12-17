@@ -4,32 +4,22 @@ import { render } from "astro:content";
 import StaticComments from "../../components/StaticComments.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { formatDate, renderInlineCodeHtml } from "../../lib/format";
-import { type StaticDiscussion, fetchStaticComments } from "../../lib/github";
 import { type PostSummary, getPublishedPosts } from "../../lib/posts";
 
 export async function getStaticPaths() {
 	const posts = await getPublishedPosts();
-	const snapshot = await fetchStaticComments(
-		posts.map((post) => post.discussionTerm),
-	);
 
 	return posts.map((post) => ({
 		params: { slug: post.slug },
-		props: {
-			post,
-			discussion: snapshot.discussions.get(post.discussionTerm),
-			commentsAvailable: snapshot.available,
-		},
+		props: { post },
 	}));
 }
 
 interface Props {
 	post: PostSummary;
-	discussion?: StaticDiscussion;
-	commentsAvailable: boolean;
 }
 
-const { post, discussion, commentsAvailable } = Astro.props;
+const { post } = Astro.props;
 const { Content, headings } = await render(post.entry);
 const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const repost = post.entry.data.repost;
@@ -103,11 +93,7 @@ const repost = post.entry.data.repost;
 
 	<div class="plate-seam" aria-hidden="true"></div>
 
-	<StaticComments
-		discussion={discussion}
-		commentsAvailable={commentsAvailable}
-		discussionTerm={post.discussionTerm}
-	/>
+	<StaticComments discussionTerm={post.discussionTerm} />
 
 	{
 		tocHeadings.length > 0 && (
@@ -138,12 +124,17 @@ const repost = post.entry.data.repost;
 </BaseLayout>
 
 <script>
-	const tocLinks = [
-		...document.querySelectorAll<HTMLAnchorElement>(
-			"#left-toc-list [data-toc-slug]",
-		),
-	];
-	if (tocLinks.length > 0) {
+	import { onPageLoad } from "../../scripts/chrome";
+
+	onPageLoad((signal) => {
+		const tocLinks = [
+			...document.querySelectorAll<HTMLAnchorElement>(
+				"#left-toc-list [data-toc-slug]",
+			),
+		];
+		if (tocLinks.length === 0) {
+			return;
+		}
 		const targets = tocLinks
 			.map((link) => {
 				const id = link.dataset.tocSlug;
@@ -157,7 +148,7 @@ const repost = post.entry.data.repost;
 		function syncToc() {
 			let activeIdx = 0;
 			for (const [i, target] of targets.entries()) {
-				if (target!.getBoundingClientRect().top <= 140) {
+				if (target.getBoundingClientRect().top <= 140) {
 					activeIdx = i;
 				}
 			}
@@ -166,7 +157,7 @@ const repost = post.entry.data.repost;
 			}
 		}
 
-		window.addEventListener("scroll", syncToc, { passive: true });
+		window.addEventListener("scroll", syncToc, { passive: true, signal });
 		syncToc();
-	}
+	});
 </script>
