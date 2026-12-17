@@ -1,0 +1,509 @@
+---
+import PageHeader from "../components/PageHeader.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+	title="Search"
+	description="Search writing, notes, and projects on mk1.io."
+	activeNav="search"
+	noindex={true}
+>
+	<section class="paper-plate">
+		<PageHeader title="Search">
+			<span id="search-count"></span>
+		</PageHeader>
+
+		<form class="search-form" id="search-form" role="search">
+			<svg class="search-form-icon" viewBox="0 0 24 24" aria-hidden="true">
+				<circle cx="11" cy="11" r="7"></circle>
+				<path d="m20 20-4-4"></path>
+			</svg>
+			<input
+				class="search-input"
+				id="search-input"
+				name="q"
+				type="search"
+				placeholder="Search writing, notes, projects..."
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<button
+				class="search-clear"
+				id="clear-search"
+				type="button"
+				aria-label="Clear query"
+				hidden
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M18 6 6 18M6 6l12 12"></path>
+				</svg>
+			</button>
+		</form>
+
+		<nav
+			class="cat-nav search-cat-nav"
+			aria-label="Filter by section"
+			id="search-scopes"
+		>
+			<div class="cat-row" id="search-scope-row">
+				<button
+					class="cat-btn"
+					type="button"
+					data-search-scope="all"
+					aria-current="page"
+				>
+					All<span data-scope-count="all"></span>
+				</button>
+				<button
+					class="cat-btn"
+					type="button"
+					data-search-scope="post"
+					aria-current="false"
+				>
+					Writing<span data-scope-count="post"></span>
+				</button>
+				<button
+					class="cat-btn"
+					type="button"
+					data-search-scope="note"
+					aria-current="false"
+				>
+					Notes<span data-scope-count="note"></span>
+				</button>
+				<button
+					class="cat-btn"
+					type="button"
+					data-search-scope="project"
+					aria-current="false"
+				>
+					Projects<span data-scope-count="project"></span>
+				</button>
+			</div>
+		</nav>
+
+		<div class="search-results" id="search-results" aria-live="polite"></div>
+	</section>
+</BaseLayout>
+
+<script>
+	import { escapeHtml } from "../lib/format";
+	import type { SearchHit, SearchItem } from "../lib/search";
+	import { parseSearchTerms, searchItems } from "../lib/search";
+	import { onPageLoad, syncSlidingRail } from "../scripts/chrome";
+
+	type SearchScope = "all" | SearchItem["kind"];
+
+	const VALID_SCOPES = new Set<SearchScope>(["all", "post", "note", "project"]);
+	const SCOPE_PLACEHOLDERS: Record<SearchScope, string> = {
+		all: "Search writing, notes, projects...",
+		post: "Search writing...",
+		note: "Search notes or #tags...",
+		project: "Search projects...",
+	};
+	const GROUP_CONFIG: {
+		kind: SearchItem["kind"];
+		label: string;
+		allCap: number;
+	}[] = [
+		{ kind: "post", label: "Writing", allCap: 5 },
+		{ kind: "note", label: "Notes", allCap: 5 },
+		{ kind: "project", label: "Projects", allCap: 4 },
+	];
+
+	let staticItems: SearchItem[] | null = null;
+	let noteItems: SearchItem[] | null = null;
+	let loading: Promise<void> | null = null;
+
+	async function fetchEndpoint(url: string): Promise<SearchItem[]> {
+		try {
+			const res = await fetch(url);
+			if (!res.ok) {
+				return [];
+			}
+			const data: unknown = await res.json();
+
+			return Array.isArray(data) ? (data as SearchItem[]) : [];
+		} catch {
+			return [];
+		}
+	}
+
+	function highlightText(text: string, re: RegExp | null): string {
+		if (!re) {
+			return escapeHtml(text);
+		}
+		let out = "";
+		let last = 0;
+		re.lastIndex = 0;
+		for (const match of text.matchAll(re)) {
+			const idx = match.index ?? 0;
+			out += escapeHtml(text.slice(last, idx));
+			out += `<mark>${escapeHtml(match[0])}</mark>`;
+			last = idx + match[0].length;
+		}
+		out += escapeHtml(text.slice(last));
+
+		return out;
+	}
+
+	function buildHighlightRe(terms: string[]): RegExp | null {
+		const sorted = [...new Set(terms.filter((t) => t.length > 0))].sort(
+			(a, b) => b.length - a.length,
+		);
+		if (sorted.length === 0) {
+			return null;
+		}
+		const pattern = sorted
+			.map((t) => t.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+			.join("|");
+
+		return new RegExp(`(${pattern})`, "gi");
+	}
+
+	function renderHit(hit: SearchHit, idx: number, baseTerms: string[]): string {
+		const re = buildHighlightRe([...baseTerms, ...(hit.matchedTerms ?? [])]);
+		const h = hit.item;
+		const isExternal = hit.url.startsWith("http");
+		const external = isExternal ? ' target="_blank" rel="noopener"' : "";
+
+		if (h.kind === "note") {
+			const bodySource = hit.snippet || h.title;
+			const tagsHtml = (h.tags ?? [])
+				.slice(0, 3)
+				.map(
+					(tag) =>
+						`<span class="search-note-tag">#${highlightText(tag, re)}</span>`,
+				)
+				.join("");
+			const dateHtml = h.date
+				? `<span class="search-hit-date">${escapeHtml(h.date)}</span>`
+				: "";
+
+			return `<a class="search-hit is-note" data-hit-idx="${idx}" href="${escapeHtml(hit.url)}"><p class="search-note-text">${highlightText(bodySource, re)}</p><div class="search-note-meta">${dateHtml}${tagsHtml}</div></a>`;
+		}
+
+		if (h.kind === "project") {
+			const summaryHtml = hit.snippet
+				? `<p class="search-hit-summary">${highlightText(hit.snippet, re)}</p>`
+				: "";
+
+			return `<a class="search-hit is-project" data-hit-idx="${idx}" href="${escapeHtml(hit.url)}"${external}><div class="search-hit-top"><span class="search-project-name">${highlightText(h.title, re)}<span class="search-hit-ext" aria-hidden="true">↗</span></span><span class="search-hit-meta">${highlightText(h.meta, re)}</span></div>${summaryHtml}</a>`;
+		}
+
+		const secHtml = hit.matchedHeading
+			? `<div class="search-hit-sec">§ ${highlightText(hit.matchedHeading, re)}</div>`
+			: "";
+		const summaryHtml = hit.snippet
+			? `<p class="search-hit-summary${hit.matchedHeading ? " is-context" : ""}">${highlightText(hit.snippet, re)}</p>`
+			: "";
+		const dateHtml = h.date
+			? `<span class="search-hit-date">${escapeHtml(h.date)}</span>`
+			: "";
+
+		return `<a class="search-hit is-post" data-hit-idx="${idx}" href="${escapeHtml(hit.url)}"><div class="search-hit-top"><span class="search-hit-title">${highlightText(h.title, re)}</span><span class="search-hit-right"><span class="search-hit-meta">${highlightText(h.meta, re)}</span>${dateHtml}</span></div>${secHtml}${summaryHtml}</a>`;
+	}
+
+	onPageLoad((signal) => {
+		const form = document.querySelector<HTMLFormElement>("#search-form");
+		const input = document.querySelector<HTMLInputElement>("#search-input");
+		const clearBtn = document.querySelector<HTMLButtonElement>("#clear-search");
+		const countEl = document.querySelector<HTMLElement>("#search-count");
+		const scopeRow = document.querySelector<HTMLElement>("#search-scope-row");
+		const results = document.querySelector<HTMLElement>("#search-results");
+		if (!form || !input || !results) {
+			return;
+		}
+		const inputEl = input;
+		const resultsEl = results;
+
+		let activeScope: SearchScope = "all";
+		let activeIndex = -1;
+
+		const getCorpus = (): SearchItem[] => [
+			...(staticItems ?? []),
+			...(noteItems ?? []),
+		];
+
+		function syncUrl(query: string) {
+			const params = new URLSearchParams();
+			const trimmed = query.trim();
+			if (trimmed) {
+				params.set("q", trimmed);
+			}
+			if (activeScope !== "all") {
+				params.set("scope", activeScope);
+			}
+			const next = params.toString();
+			const target = next
+				? `${window.location.pathname}?${next}`
+				: window.location.pathname;
+			if (`${window.location.pathname}${window.location.search}` !== target) {
+				history.replaceState(history.state, "", target);
+			}
+		}
+
+		function syncScopeTabs(
+			counts?: Record<SearchScope, number>,
+			animate = true,
+		) {
+			if (!scopeRow) {
+				return;
+			}
+			for (const btn of scopeRow.querySelectorAll<HTMLButtonElement>(
+				"[data-search-scope]",
+			)) {
+				const scope = btn.dataset.searchScope as SearchScope | undefined;
+				if (!scope) {
+					continue;
+				}
+				const isActive = scope === activeScope;
+				btn.setAttribute("aria-current", isActive ? "page" : "false");
+
+				const span = btn.querySelector<HTMLElement>("[data-scope-count]");
+				if (counts) {
+					const n = counts[scope];
+					if (span) {
+						span.textContent = String(n);
+					}
+					btn.classList.toggle("is-zero", n === 0 && !isActive);
+				} else {
+					if (span) {
+						span.textContent = "";
+					}
+					btn.classList.remove("is-zero");
+				}
+			}
+			inputEl.placeholder = SCOPE_PLACEHOLDERS[activeScope];
+			syncSlidingRail(scopeRow, '[aria-current="page"]', { animate });
+		}
+
+		function setActiveHit(nextIndex: number, scroll = true) {
+			const hits = [
+				...resultsEl.querySelectorAll<HTMLAnchorElement>(".search-hit"),
+			];
+			if (hits.length === 0) {
+				activeIndex = -1;
+
+				return;
+			}
+			activeIndex = ((nextIndex % hits.length) + hits.length) % hits.length;
+			for (const [idx, el] of hits.entries()) {
+				const isActive = idx === activeIndex;
+				el.classList.toggle("is-active", isActive);
+				if (isActive && scroll) {
+					el.scrollIntoView({ block: "nearest" });
+				}
+			}
+		}
+
+		function renderSearch(query: string, animateTabs = true) {
+			const trimmed = query.trim();
+			const terms = parseSearchTerms(query);
+
+			if (clearBtn) {
+				clearBtn.hidden = query.length === 0;
+			}
+
+			if (terms.length === 0) {
+				syncScopeTabs(undefined, animateTabs);
+				if (countEl) {
+					countEl.textContent = "";
+				}
+				resultsEl.innerHTML = "";
+				activeIndex = -1;
+
+				return;
+			}
+
+			const items = getCorpus();
+			const allHits = searchItems(items, query, Math.max(items.length, 1));
+			const byKind: Record<SearchItem["kind"], SearchHit[]> = {
+				post: [],
+				note: [],
+				project: [],
+			};
+			for (const hit of allHits) {
+				byKind[hit.item.kind].push(hit);
+			}
+
+			const counts: Record<SearchScope, number> = {
+				all: allHits.length,
+				post: byKind.post.length,
+				note: byKind.note.length,
+				project: byKind.project.length,
+			};
+			syncScopeTabs(counts, animateTabs);
+
+			const activeCount = counts[activeScope];
+			if (countEl) {
+				countEl.textContent = `${activeCount} ${activeCount === 1 ? "result" : "results"}`;
+			}
+
+			const visibleGroups = GROUP_CONFIG.filter(
+				(g) =>
+					(activeScope === "all" || activeScope === g.kind) &&
+					byKind[g.kind].length > 0,
+			);
+
+			if (visibleGroups.length === 0) {
+				const scopeHint =
+					activeScope !== "all" && allHits.length > 0
+						? ` <button class="search-empty-reset" type="button" data-search-scope="all">Show all ${allHits.length}</button>`
+						: "";
+				resultsEl.innerHTML = `<div class="search-empty">No matches for "${escapeHtml(trimmed)}"${scopeHint}</div>`;
+				activeIndex = -1;
+
+				return;
+			}
+
+			const highlightTerms = [
+				...new Set(
+					terms.flatMap((t) =>
+						t.startsWith("#") && t.length > 1 ? [t, t.slice(1)] : [t],
+					),
+				),
+			];
+
+			let runningIdx = 0;
+			resultsEl.innerHTML = visibleGroups
+				.map((group) => {
+					const list = byKind[group.kind];
+					const shown =
+						activeScope === "all" ? list.slice(0, group.allCap) : list;
+					const rowsHtml = shown
+						.map((hit) => renderHit(hit, runningIdx++, highlightTerms))
+						.join("");
+					const moreHtml =
+						activeScope === "all" && list.length > group.allCap
+							? `<button class="search-group-more" type="button" data-search-scope="${group.kind}">All ${list.length} in ${group.label} →</button>`
+							: "";
+
+					return `<section class="search-group" data-kind="${group.kind}"><div class="search-group-rail"><span class="search-group-label">${group.label}</span><span class="search-group-count">${list.length}</span></div><div class="search-group-list">${rowsHtml}${moreHtml}</div></section>`;
+				})
+				.join("");
+			activeIndex = -1;
+		}
+
+		function loadFromUrl(animateTabs = false) {
+			const params = new URLSearchParams(window.location.search);
+			const rawScope = params.get("scope") as SearchScope | null;
+			activeScope = rawScope && VALID_SCOPES.has(rawScope) ? rawScope : "all";
+			inputEl.value = params.get("q") ?? "";
+			renderSearch(inputEl.value, animateTabs);
+		}
+
+		function ensureCorpusLoaded() {
+			if (staticItems && noteItems) {
+				return;
+			}
+			loading ??= Promise.all([
+				fetchEndpoint("/search.json").then((items) => {
+					staticItems = items;
+					if (!signal.aborted && inputEl.value.trim().length > 0) {
+						renderSearch(inputEl.value, false);
+					}
+				}),
+				fetchEndpoint("/api/notes").then((items) => {
+					noteItems = items;
+					if (!signal.aborted && inputEl.value.trim().length > 0) {
+						renderSearch(inputEl.value, false);
+					}
+				}),
+			]).then(() => {});
+		}
+
+		form.addEventListener(
+			"submit",
+			(event) => {
+				event.preventDefault();
+				const active = resultsEl.querySelector<HTMLAnchorElement>(
+					".search-hit.is-active",
+				);
+				if (active) {
+					active.click();
+				}
+			},
+			{ signal },
+		);
+
+		inputEl.addEventListener(
+			"input",
+			() => {
+				syncUrl(inputEl.value);
+				renderSearch(inputEl.value, false);
+			},
+			{ signal },
+		);
+
+		inputEl.addEventListener(
+			"keydown",
+			(event) => {
+				if (event.key === "ArrowDown" || (event.ctrlKey && event.key === "n")) {
+					event.preventDefault();
+					setActiveHit(activeIndex + 1);
+				} else if (
+					event.key === "ArrowUp" ||
+					(event.ctrlKey && event.key === "p")
+				) {
+					event.preventDefault();
+					setActiveHit(activeIndex === -1 ? -1 : activeIndex - 1);
+				} else if (event.key === "Escape" && inputEl.value.length > 0) {
+					event.preventDefault();
+					inputEl.value = "";
+					syncUrl("");
+					renderSearch("", false);
+				}
+			},
+			{ signal },
+		);
+
+		clearBtn?.addEventListener(
+			"click",
+			() => {
+				inputEl.value = "";
+				syncUrl("");
+				renderSearch("", false);
+				inputEl.focus();
+			},
+			{ signal },
+		);
+
+		document.addEventListener(
+			"click",
+			(event) => {
+				const scopeBtn = (
+					event.target as HTMLElement | null
+				)?.closest<HTMLButtonElement>("[data-search-scope]");
+				if (!scopeBtn) {
+					return;
+				}
+				const next = scopeBtn.dataset.searchScope as SearchScope | undefined;
+				if (!next || !VALID_SCOPES.has(next)) {
+					return;
+				}
+				activeScope = next;
+				syncUrl(inputEl.value);
+				renderSearch(inputEl.value, true);
+				if (scopeBtn.closest("#search-results")) {
+					inputEl.scrollIntoView({ block: "nearest" });
+				}
+			},
+			{ signal },
+		);
+
+		window.addEventListener("popstate", () => loadFromUrl(false), { signal });
+		window.addEventListener(
+			"resize",
+			() =>
+				syncSlidingRail(scopeRow, '[aria-current="page"]', { animate: false }),
+			{ signal },
+		);
+
+		loadFromUrl(false);
+		ensureCorpusLoaded();
+		if (inputEl.value.trim().length === 0) {
+			inputEl.focus({ preventScroll: true });
+		}
+	});
+</script>

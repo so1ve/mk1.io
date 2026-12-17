@@ -1,7 +1,3 @@
-import { escapeHtml } from "../lib/format";
-import type { SearchHit, SearchItem } from "../lib/search";
-import { parseSearchTerms, searchItems } from "../lib/search";
-
 interface TransitionPreparationEvent extends Event {
 	from: URL;
 	to: URL;
@@ -320,11 +316,9 @@ function initChrome() {
 
 	document.addEventListener("astro:before-preparation", (rawEvent) => {
 		const event = rawEvent as TransitionPreparationEvent;
-		for (const id of ["#search-modal", "#lightbox"]) {
-			const dialog = document.querySelector<HTMLDialogElement>(id);
-			if (dialog?.open) {
-				dialog.close();
-			}
+		const dialog = document.querySelector<HTMLDialogElement>("#lightbox");
+		if (dialog?.open) {
+			dialog.close();
 		}
 
 		clearNotesRailNames();
@@ -785,16 +779,9 @@ function initChrome() {
 		});
 	}
 
-	// Code copy, lightbox triggers, and delegated search triggers
+	// Code copy and lightbox triggers
 	document.addEventListener("click", async (event) => {
 		const target = event.target as HTMLElement | null;
-
-		const openTrigger = target?.closest<HTMLElement>("[data-open-search]");
-		if (openTrigger) {
-			void openSearch(openTrigger);
-
-			return;
-		}
 
 		const shotBtn = target?.closest<HTMLButtonElement>("[data-zoom-src]");
 		if (shotBtn) {
@@ -863,288 +850,29 @@ function initChrome() {
 		}
 	});
 
-	// Search modal (lazy-fetches /search.json and /api/notes on first open)
-	const modal = document.querySelector<HTMLDialogElement>("#search-modal");
-	const input = document.querySelector<HTMLInputElement>("#search-input");
-	const clearBtn = document.querySelector<HTMLButtonElement>("#clear-search");
-	const status = document.querySelector<HTMLElement>("#search-status");
-	const results = document.querySelector<HTMLElement>("#search-results");
-
-	let staticItems: SearchItem[] | null = null;
-	let noteItems: SearchItem[] | null = null;
-	let loading: Promise<void> | null = null;
-	let activeIndex = 0;
-
-	const getCorpus = (): SearchItem[] => [
-		...(staticItems ?? []),
-		...(noteItems ?? []),
-	];
-
-	async function fetchSearchEndpoint(url: string): Promise<SearchItem[]> {
-		try {
-			const res = await fetch(url);
-			if (!res.ok) {
-				return [];
-			}
-			const data: unknown = await res.json();
-
-			return Array.isArray(data) ? (data as SearchItem[]) : [];
-		} catch {
-			return [];
-		}
-	}
-
-	function ensureCorpusLoaded(): Promise<void> {
-		if (staticItems && noteItems) {
-			return Promise.resolve();
-		}
-		loading ??= Promise.all([
-			fetchSearchEndpoint("/search.json").then((items) => {
-				staticItems = items;
-				if (modal?.open && input) {
-					renderSearch(input.value);
-				}
-			}),
-			fetchSearchEndpoint("/api/notes").then((items) => {
-				noteItems = items;
-				if (modal?.open && input && input.value.trim().length > 0) {
-					renderSearch(input.value);
-				}
-			}),
-		]).then(() => {});
-
-		return loading;
-	}
-
-	function setActiveHit(nextIndex: number, scroll = true) {
-		if (!results) {
+	document.addEventListener("keydown", (event) => {
+		const target = event.target as HTMLElement | null;
+		const isCmdK =
+			(event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+		const isSlash =
+			event.key === "/" &&
+			!event.ctrlKey &&
+			!event.metaKey &&
+			!event.altKey &&
+			!target?.matches("input, textarea, [contenteditable]");
+		if (!isCmdK && !isSlash) {
 			return;
 		}
-		const hits = [
-			...results.querySelectorAll<HTMLAnchorElement>(".search-hit"),
-		];
-		if (hits.length === 0) {
-			activeIndex = -1;
+		event.preventDefault();
+		const pageInput = document.querySelector<HTMLInputElement>("#search-input");
+		if (pageInput) {
+			pageInput.focus();
+			pageInput.select();
 
 			return;
 		}
-		activeIndex = ((nextIndex % hits.length) + hits.length) % hits.length;
-		for (const [idx, el] of hits.entries()) {
-			const isActive = idx === activeIndex;
-			el.classList.toggle("is-active", isActive);
-			el.setAttribute("aria-selected", String(isActive));
-			if (isActive && scroll) {
-				el.scrollIntoView({ block: "nearest" });
-			}
-		}
-	}
-
-	function highlightText(text: string, re: RegExp | null): string {
-		if (!re) {
-			return escapeHtml(text);
-		}
-		let out = "";
-		let last = 0;
-		re.lastIndex = 0;
-		for (const match of text.matchAll(re)) {
-			const idx = match.index ?? 0;
-			out += escapeHtml(text.slice(last, idx));
-			out += `<mark>${escapeHtml(match[0])}</mark>`;
-			last = idx + match[0].length;
-		}
-		out += escapeHtml(text.slice(last));
-
-		return out;
-	}
-
-	function renderSearch(query: string) {
-		if (!results) {
-			return;
-		}
-		const items = getCorpus();
-		const trimmed = query.trim();
-		const terms = parseSearchTerms(query);
-
-		if (clearBtn) {
-			clearBtn.hidden = query.length === 0;
-		}
-
-		const hits: SearchHit[] =
-			terms.length > 0
-				? searchItems(items, query, 12)
-				: items
-						.filter((item) => item.kind === "post")
-						.slice(0, 6)
-						.map((item) => ({
-							item,
-							url: item.url,
-							score: 0,
-							snippet: item.summary,
-						}));
-
-		if (hits.length === 0) {
-			if (status) {
-				status.textContent = "";
-			}
-			results.innerHTML = `<div class="search-empty">No matches for "${escapeHtml(trimmed)}"</div>`;
-			activeIndex = -1;
-
-			return;
-		}
-
-		if (status) {
-			status.textContent =
-				terms.length > 0
-					? `${hits.length} ${hits.length === 1 ? "result" : "results"}`
-					: "Recent";
-		}
-
-		const highlightTerms = [
-			...new Set(
-				terms.flatMap((t) =>
-					t.startsWith("#") && t.length > 1 ? [t, t.slice(1)] : [t],
-				),
-			),
-		].sort((a, b) => b.length - a.length);
-		const pattern = highlightTerms
-			.map((t) => t.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-			.join("|");
-		const re = pattern ? new RegExp(`(${pattern})`, "gi") : null;
-
-		results.innerHTML = hits
-			.map((hit, idx) => {
-				const h = hit.item;
-				const isExternal = hit.url.startsWith("http");
-				const titleHtml = highlightText(h.title, re);
-				const secHtml = hit.matchedHeading
-					? `<div class="search-hit-sec">§ ${highlightText(hit.matchedHeading, re)}</div>`
-					: "";
-				const summaryHtml = hit.snippet
-					? `<p class="search-hit-summary">${highlightText(hit.snippet, re)}</p>`
-					: "";
-				const extArrow = isExternal
-					? '<span class="search-hit-ext" aria-hidden="true">↗</span>'
-					: "";
-				const external = isExternal ? ' target="_blank" rel="noopener"' : "";
-
-				return `<a class="search-hit${idx === 0 ? " is-active" : ""}" role="option" aria-selected="${idx === 0}" data-hit-idx="${idx}" href="${escapeHtml(hit.url)}"${external}><div class="search-hit-top"><span class="search-hit-title">${titleHtml}${extArrow}</span><span class="search-hit-meta">${highlightText(h.meta, re)}</span></div>${secHtml}${summaryHtml}</a>`;
-			})
-			.join("");
-		activeIndex = 0;
-	}
-
-	async function openSearch(trigger?: HTMLElement | null) {
-		if (!modal || !input) {
-			return;
-		}
-		modal.style.transformOrigin = trigger?.classList.contains("search-cell")
-			? "top right"
-			: "top center";
-		modal.showModal();
-		input.value = "";
-		if (clearBtn) {
-			clearBtn.hidden = true;
-		}
-		input.focus();
-		if (staticItems) {
-			renderSearch(input.value);
-		}
-		await ensureCorpusLoaded();
-	}
-
-	if (modal && input && results) {
-		const modalEl = modal;
-		const inputEl = input;
-		const resultsEl = results;
-
-		clearBtn?.addEventListener("click", () => {
-			inputEl.value = "";
-			inputEl.focus();
-			renderSearch("");
-		});
-
-		document
-			.querySelector("#close-search")
-			?.addEventListener("click", () => modalEl.close());
-
-		modalEl.addEventListener("click", (event) => {
-			if (event.target === modalEl) {
-				modalEl.close();
-			}
-		});
-
-		resultsEl.addEventListener("click", (event) => {
-			if (
-				(event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
-					".search-hit",
-				)
-			) {
-				modalEl.close();
-			}
-		});
-
-		resultsEl.addEventListener("mousemove", (event) => {
-			const hit = (
-				event.target as HTMLElement | null
-			)?.closest<HTMLAnchorElement>(".search-hit");
-			if (!hit) {
-				return;
-			}
-			const idx = Number(hit.dataset.hitIdx ?? -1);
-			if (idx >= 0 && idx !== activeIndex) {
-				setActiveHit(idx, false);
-			}
-		});
-
-		inputEl.addEventListener("input", () => renderSearch(inputEl.value));
-
-		inputEl.addEventListener("keydown", (event) => {
-			if (event.key === "ArrowDown" || (event.ctrlKey && event.key === "n")) {
-				event.preventDefault();
-				setActiveHit(activeIndex + 1);
-			} else if (
-				event.key === "ArrowUp" ||
-				(event.ctrlKey && event.key === "p")
-			) {
-				event.preventDefault();
-				setActiveHit(activeIndex - 1);
-			} else if (event.key === "Enter") {
-				const active = resultsEl.querySelector<HTMLAnchorElement>(
-					".search-hit.is-active",
-				);
-				if (active) {
-					event.preventDefault();
-					active.click();
-					modalEl.close();
-				}
-			}
-		});
-
-		document.addEventListener("keydown", (event) => {
-			const target = event.target as HTMLElement | null;
-			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-				event.preventDefault();
-				if (modalEl.open) {
-					modalEl.close();
-				} else {
-					void openSearch(null);
-				}
-
-				return;
-			}
-			if (
-				event.key === "/" &&
-				!event.ctrlKey &&
-				!event.metaKey &&
-				!event.altKey &&
-				!modalEl.open &&
-				!target?.matches("input, textarea, [contenteditable]")
-			) {
-				event.preventDefault();
-				void openSearch(null);
-			}
-		});
-	}
+		document.querySelector<HTMLAnchorElement>("a.search-cell")?.click();
+	});
 }
 
 initChrome();

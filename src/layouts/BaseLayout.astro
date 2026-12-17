@@ -2,7 +2,6 @@
 import { ClientRouter } from "astro:transitions";
 
 import Lightbox from "../components/Lightbox.astro";
-import SearchModal from "../components/SearchModal.astro";
 import { SITE } from "../data/site";
 
 import "@fontsource-variable/source-serif-4";
@@ -15,7 +14,14 @@ import "../styles/monograph.css";
 export interface Props {
 	title?: string;
 	description?: string;
-	activeNav?: "home" | "writing" | "notes" | "projects" | "friends" | "about";
+	activeNav?:
+		| "home"
+		| "writing"
+		| "notes"
+		| "projects"
+		| "friends"
+		| "about"
+		| "search";
 	canonical?: string;
 	noindex?: boolean;
 	lang?: string;
@@ -88,10 +94,12 @@ const NAV_ITEMS = [
 		<meta name="twitter:creator" content="@so1v3" />
 		<script is:inline>
 			(() => {
+				let mode = "system";
 				let theme = "light";
 				try {
 					const stored = localStorage.getItem("mk-theme");
 					if (stored === "light" || stored === "dark") {
+						mode = stored;
 						theme = stored;
 					} else if (
 						window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -151,11 +159,11 @@ const NAV_ITEMS = [
 								))
 							}
 						</nav>
-						<button
+						<a
 							class="search-cell"
-							data-open-search
-							type="button"
+							href="/search"
 							aria-label="Search"
+							aria-current={activeNav === "search" ? "page" : undefined}
 							title="Search (/)"
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -163,7 +171,15 @@ const NAV_ITEMS = [
 								<path d="m20 20-4-4"></path>
 							</svg>
 							<span class="search-label">Search</span>
-						</button>
+							{
+								activeNav === "search" && (
+									<span
+										class="nav-active-bar search-active-bar"
+										aria-hidden="true"
+									/>
+								)
+							}
+						</a>
 					</div>
 				</header>
 
@@ -254,7 +270,6 @@ const NAV_ITEMS = [
 				</button>
 			</div>
 
-			<SearchModal />
 			<Lightbox />
 		</div>
 

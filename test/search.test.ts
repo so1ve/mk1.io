@@ -87,7 +87,8 @@ describe("searchItems", () => {
 			kind: "note",
 			title: "把 STTS 功耗墙调到 42W",
 			summary: "满载温度压在 55C 左右。",
-			meta: "Note · #linux · Dec 16",
+			meta: "#linux #thinkpad",
+			date: "Dec 16",
 			tags: ["linux", "thinkpad"],
 			url: "/notes#note-20261216-2314",
 			body: "把 STTS 功耗墙调到 42W 满载温度压在 55C 左右，风扇噪音很小。",
@@ -127,5 +128,80 @@ describe("searchItems", () => {
 
 		expect(tagHits).toHaveLength(1);
 		expect(tagHits[0]?.item.kind).toBe("note");
+	});
+
+	it("supports Latin typos, separator-folded terms, mixed CJK+Latin queries, and CJK fuzzy matching", () => {
+		const extended: SearchItem[] = [
+			...corpus,
+			{
+				kind: "post",
+				title: "在宿舍组建一个即插即走的迷你工作站",
+				summary: "一根雷电线搞定宿舍桌面外接显示器和网口。",
+				meta: "折腾",
+				url: "/writing/plug-and-go-dorm-workstation",
+			},
+			{
+				kind: "post",
+				title: "nix-repin：用 TypeScript 给 Nix 包写自动更新",
+				summary: "自动更新多个架构的 Nix 包版本。",
+				meta: "Linux / NixOS",
+				url: "/writing/nix-repin",
+			},
+			{
+				kind: "post",
+				title: "Latchshot：一个会自动吸附窗口的 Wayland 截图工具",
+				summary: "按下就用，用完即走。",
+				meta: "Linux",
+				url: "/writing/latchshot",
+			},
+		];
+
+		// Latin typos (missing char / transposition) without false positives
+		const typoHits = searchItems(extended, "latchsot");
+
+		expect(typoHits).toHaveLength(2);
+		expect(new Set(typoHits.map((h) => h.item.url))).toEqual(
+			new Set(["/writing/latchshot", "https://github.com/so1ve/latchshot"]),
+		);
+		expect(typoHits[0]?.matchedTerms).toContain("latchshot");
+
+		const tsTypo = searchItems(extended, "typscript");
+
+		expect(tsTypo.map((h) => h.item.url)).toEqual(["/writing/nix-repin"]);
+
+		// Separator-folded compact query
+		const foldedHits = searchItems(extended, "nixrepin");
+
+		expect(foldedHits[0]?.item.url).toBe("/writing/nix-repin");
+
+		// Fuzzy #tag typo
+		const fuzzyTagHits = searchItems(extended, "#thinkpd");
+
+		expect(fuzzyTagHits[0]?.item.kind).toBe("note");
+
+		// Mixed Latin + CJK without space
+		const mixedHits = searchItems(extended, "nix缓存");
+
+		expect(mixedHits[0]?.item.url).toBe("/writing/firn");
+
+		const mixedWayland = searchItems(extended, "wayland截图");
+
+		expect(mixedWayland[0]?.item.url).toBe("/writing/latchshot");
+
+		// CJK skipped-char / reordered phrase fuzzy matching
+		const dormHits = searchItems(extended, "宿舍工作站");
+
+		expect(dormHits[0]?.item.url).toBe("/writing/plug-and-go-dorm-workstation");
+
+		const reorderedHits = searchItems(extended, "截图吸附");
+
+		expect(reorderedHits[0]?.item.url).toBe("/writing/latchshot");
+
+		const skippedCharHits = searchItems(extended, "二进制存");
+
+		expect(skippedCharHits[0]?.item.url).toBe("/writing/firn");
+
+		// Exact match always outranks fuzzy match; unrelated gibberish returns empty
+		expect(searchItems(extended, "zzzzq")).toHaveLength(0);
 	});
 });

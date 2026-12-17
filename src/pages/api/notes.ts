@@ -35,13 +35,10 @@ function noteToSearchItem(note: NoteRecord): SearchItem {
 		summarySource.length > 180
 			? `${summarySource.slice(0, 180).trimEnd()}…`
 			: summarySource;
-	const tagSuffix =
-		note.tags.length > 0
-			? ` · ${note.tags
-					.slice(0, 2)
-					.map((t) => `#${t}`)
-					.join(" ")}`
-			: "";
+	const tagMeta = note.tags
+		.slice(0, 3)
+		.map((t) => `#${t}`)
+		.join(" ");
 	const body = [
 		note.bodyText,
 		note.quote?.text ?? "",
@@ -57,7 +54,7 @@ function noteToSearchItem(note: NoteRecord): SearchItem {
 		kind: "note",
 		title,
 		summary: summary === title ? "" : summary,
-		meta: `Note${tagSuffix} · ${parts.dayLabel}`,
+		meta: tagMeta,
 		date: parts.dayLabel,
 		tags: note.tags,
 		url: `/notes#note-${note.id}`,
