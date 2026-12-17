@@ -229,7 +229,7 @@ function initChrome() {
 
 	document.addEventListener("astro:before-preparation", (rawEvent) => {
 		const event = rawEvent as TransitionPreparationEvent;
-		for (const id of ["#search-modal", "#lightbox", "#annot-drawer"]) {
+		for (const id of ["#search-modal", "#lightbox"]) {
 			const dialog = document.querySelector<HTMLDialogElement>(id);
 			if (dialog?.open) {
 				dialog.close();
@@ -265,14 +265,55 @@ function initChrome() {
 		}
 	});
 
+	function syncMarginUtils() {
+		const discRoot = document.querySelector<HTMLElement>(
+			"[data-discussion-root]",
+		);
+		const utilAnnot = document.querySelector<HTMLButtonElement>("#util-annot");
+		const utilAnnotCount =
+			document.querySelector<HTMLElement>("#util-annot-count");
+		const utilComments =
+			document.querySelector<HTMLButtonElement>("#util-comments");
+		const utilCommentsCount = document.querySelector<HTMLElement>(
+			"#util-comments-count",
+		);
+
+		const hasDiscussion = Boolean(discRoot);
+		const isAnnotatable = discRoot?.dataset.annotatable === "true";
+
+		if (utilAnnot) {
+			utilAnnot.hidden = !isAnnotatable;
+			utilAnnot.classList.remove("is-active");
+			utilAnnot.setAttribute("aria-pressed", "false");
+		}
+		if (utilAnnotCount && !isAnnotatable) {
+			utilAnnotCount.hidden = true;
+			utilAnnotCount.textContent = "";
+		}
+		if (utilComments) {
+			utilComments.hidden = !hasDiscussion;
+		}
+		if (utilCommentsCount && !hasDiscussion) {
+			utilCommentsCount.hidden = true;
+			utilCommentsCount.textContent = "";
+		}
+	}
+
 	document.addEventListener("astro:page-load", () => {
 		pendingNotesRail = false;
 		clearNotesRailNames();
 		renderCoverField();
+		syncMarginUtils();
 	});
 
 	window.addEventListener("resize", () => {
 		renderCoverField();
+	});
+
+	document.querySelector("#util-comments")?.addEventListener("click", () => {
+		document
+			.querySelector("#comments")
+			?.scrollIntoView({ behavior: "smooth", block: "start" });
 	});
 
 	document.querySelector("#util-theme")?.addEventListener("click", () => {
@@ -681,7 +722,7 @@ function initChrome() {
 		const proseImg = target?.closest<HTMLImageElement>(".prose img");
 		if (
 			proseImg &&
-			!proseImg.closest("a") &&
+			!proseImg.closest("a, .inline-annot-slip") &&
 			!(proseImg.complete && proseImg.naturalWidth === 0)
 		) {
 			const scope = proseImg.closest(".prose");
@@ -690,7 +731,9 @@ function initChrome() {
 					? [...scope.querySelectorAll<HTMLImageElement>("img")]
 					: [proseImg]
 			).filter(
-				(img) => !img.closest("a") && !(img.complete && img.naturalWidth === 0),
+				(img) =>
+					!img.closest("a, .inline-annot-slip") &&
+					!(img.complete && img.naturalWidth === 0),
 			);
 			const items = imgs
 				.map((img) => ({

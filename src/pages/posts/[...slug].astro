@@ -32,7 +32,7 @@ const repost = post.entry.data.repost;
 	canonical={repost?.url}
 	noindex={Boolean(repost)}
 >
-	<article class="paper-plate">
+	<article class="paper-plate" data-article-plate>
 		<a class="back-link" href="/writing">← Writing</a>
 
 		<header>
@@ -89,7 +89,9 @@ const repost = post.entry.data.repost;
 		<div class="prose">
 			<Content />
 		</div>
-		<div class="annot-summary" id="annot-summary" hidden></div>
+		<div class="orphaned-annots" id="orphaned-annots" hidden></div>
+		<aside class="sidenotes-rail" id="sidenotes-rail" aria-label="Annotations">
+		</aside>
 	</article>
 
 	<div class="plate-seam" aria-hidden="true"></div>
