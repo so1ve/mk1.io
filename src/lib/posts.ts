@@ -16,7 +16,6 @@ export interface PostSummary {
 	subcategory: string | null;
 	description: string | null;
 	excerpt: string;
-	discussionTerm: string;
 }
 
 function deriveExcerpt(body: string | undefined, maxLen = 135): string {
@@ -42,9 +41,6 @@ function deriveExcerpt(body: string | undefined, maxLen = 135): string {
 
 	return `${plain.slice(0, maxLen).trimEnd()}…`;
 }
-
-export const postDiscussionTerm = (entry: PostEntry): string =>
-	entry.data.discussionTerm ?? entry.data.legacyPath ?? `posts/${entry.id}`;
 
 export async function getPublishedPosts(): Promise<PostSummary[]> {
 	const entries = await getCollection("posts", ({ data }) => !data.draft);
@@ -76,7 +72,6 @@ export async function getPublishedPosts(): Promise<PostSummary[]> {
 				excerpt: description
 					? stripInlineMarkdown(description)
 					: deriveExcerpt(entry.body),
-				discussionTerm: postDiscussionTerm(entry),
 			};
 		});
 }

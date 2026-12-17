@@ -1,7 +1,7 @@
 ---
+import Discussion from "../components/Discussion.astro";
 import FriendAvatar from "../components/FriendAvatar.astro";
 import PageHeader from "../components/PageHeader.astro";
-import StaticComments from "../components/StaticComments.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getFriends } from "../lib/friends";
 import { COPY_SVG } from "../lib/icons";
@@ -69,5 +69,5 @@ const selfYaml = [
 
 	<div class="plate-seam" aria-hidden="true"></div>
 
-	<StaticComments discussionTerm="friends" />
+	<Discussion pageKey="/friends" />
 </BaseLayout>

@@ -1,6 +1,6 @@
 ---
+import Discussion from "../components/Discussion.astro";
 import SocialLinks from "../components/SocialLinks.astro";
-import StaticComments from "../components/StaticComments.astro";
 import { COLOPHON_SWATCHES, SITE } from "../data/site";
 import { DAILY_TOOLS, HARDWARE } from "../data/uses";
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -168,7 +168,7 @@ import { toolIconHtml } from "../lib/icons";
 
 	<div class="plate-seam" aria-hidden="true"></div>
 
-	<StaticComments discussionTerm="about.html" />
+	<Discussion pageKey="/about" />
 </BaseLayout>
 
 <script>

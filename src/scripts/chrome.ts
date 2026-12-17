@@ -216,13 +216,6 @@ function initChrome() {
 			localStorage.setItem("mk-theme", theme);
 		} catch {}
 		renderCoverField();
-		const giscusFrame = document.querySelector<HTMLIFrameElement>(
-			"iframe.giscus-frame",
-		);
-		giscusFrame?.contentWindow?.postMessage(
-			{ giscus: { setConfig: { theme: theme === "dark" ? "dark" : "light" } } },
-			"https://giscus.app",
-		);
 		window.dispatchEvent(new CustomEvent("mk-theme-change", { detail: theme }));
 	}
 
@@ -236,7 +229,7 @@ function initChrome() {
 
 	document.addEventListener("astro:before-preparation", (rawEvent) => {
 		const event = rawEvent as TransitionPreparationEvent;
-		for (const id of ["#search-modal", "#lightbox"]) {
+		for (const id of ["#search-modal", "#lightbox", "#annot-drawer"]) {
 			const dialog = document.querySelector<HTMLDialogElement>(id);
 			if (dialog?.open) {
 				dialog.close();
@@ -290,7 +283,7 @@ function initChrome() {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	});
 
-	// Unified image lightbox for article images (.prose img) and note shots ([data-zoom-src])
+	// Unified image lightbox with View Transition zoom from the source image
 	const lightbox = document.querySelector<HTMLDialogElement>("#lightbox");
 	const lightboxImg = document.querySelector<HTMLImageElement>("#lightbox-img");
 	const lightboxCaption =
@@ -299,10 +292,65 @@ function initChrome() {
 	interface LightboxItem {
 		src: string;
 		alt: string;
+		sourceEl?: HTMLImageElement;
 	}
 
 	let gallery: LightboxItem[] = [];
 	let galleryIdx = 0;
+	let lightboxClosing = false;
+
+	function isInViewport(el: HTMLElement | undefined): el is HTMLElement {
+		if (!el?.isConnected) {
+			return false;
+		}
+		const r = el.getBoundingClientRect();
+
+		return (
+			r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight
+		);
+	}
+
+	async function transitionImage(update: () => void) {
+		if (
+			typeof document.startViewTransition !== "function" ||
+			window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		) {
+			update();
+
+			return;
+		}
+		const transition = document.startViewTransition(update);
+		try {
+			await transition.finished;
+		} catch (error) {
+			if (
+				!(error instanceof DOMException) ||
+				(error.name !== "AbortError" && error.name !== "InvalidStateError")
+			) {
+				throw error;
+			}
+		}
+	}
+
+	function clearZoomTransitionClass() {
+		for (const el of document.querySelectorAll(".image-zoom-transition")) {
+			el.classList.remove("image-zoom-transition");
+		}
+	}
+
+	function clearLightbox() {
+		clearZoomTransitionClass();
+		if (lightboxImg) {
+			lightboxImg.removeAttribute("src");
+			lightboxImg.alt = "";
+		}
+		if (lightboxCaption) {
+			lightboxCaption.textContent = "";
+			lightboxCaption.hidden = true;
+		}
+		gallery = [];
+		galleryIdx = 0;
+	}
 
 	function showLightboxItem(idx: number) {
 		if (!lightboxImg || gallery.length === 0) {
@@ -319,36 +367,86 @@ function initChrome() {
 		}
 	}
 
-	function openLightbox(items: LightboxItem[], startIdx: number) {
+	async function openLightbox(items: LightboxItem[], startIdx: number) {
 		if (!lightbox || !lightboxImg || items.length === 0) {
 			return;
 		}
+		const dialogEl = lightbox;
+		const imgEl = lightboxImg;
+
 		gallery = items;
 		showLightboxItem(startIdx);
-		if (!lightbox.open) {
-			lightbox.showModal();
+		if (dialogEl.open) {
+			return;
+		}
+
+		const sourceEl = gallery[galleryIdx]?.sourceEl;
+		if (!isInViewport(sourceEl)) {
+			dialogEl.showModal();
+
+			return;
+		}
+
+		if (!imgEl.complete) {
+			await imgEl.decode().catch(() => {});
+		}
+
+		clearZoomTransitionClass();
+		sourceEl.classList.add("image-zoom-transition");
+		await transitionImage(() => {
+			sourceEl.classList.remove("image-zoom-transition");
+			imgEl.classList.add("image-zoom-transition");
+			dialogEl.showModal();
+		});
+		imgEl.classList.remove("image-zoom-transition");
+	}
+
+	async function closeLightbox() {
+		if (!lightbox?.open || !lightboxImg || lightboxClosing) {
+			return;
+		}
+		const dialogEl = lightbox;
+		const imgEl = lightboxImg;
+		const target = gallery[galleryIdx]?.sourceEl;
+
+		lightboxClosing = true;
+		try {
+			if (isInViewport(target)) {
+				clearZoomTransitionClass();
+				imgEl.classList.add("image-zoom-transition");
+				await transitionImage(() => {
+					dialogEl.close();
+					imgEl.classList.remove("image-zoom-transition");
+					target.classList.add("image-zoom-transition");
+				});
+				target.classList.remove("image-zoom-transition");
+			} else {
+				dialogEl.close();
+			}
+		} finally {
+			clearLightbox();
+			lightboxClosing = false;
 		}
 	}
 
 	if (lightbox && lightboxImg) {
 		const dialogEl = lightbox;
-		const imgEl = lightboxImg;
 
 		dialogEl.addEventListener("click", (event) => {
 			if (event.target !== lightboxCaption) {
-				dialogEl.close();
+				void closeLightbox();
 			}
 		});
 
+		dialogEl.addEventListener("cancel", (event) => {
+			event.preventDefault();
+			void closeLightbox();
+		});
+
 		dialogEl.addEventListener("close", () => {
-			imgEl.removeAttribute("src");
-			imgEl.alt = "";
-			if (lightboxCaption) {
-				lightboxCaption.textContent = "";
-				lightboxCaption.hidden = true;
+			if (!lightboxClosing) {
+				clearLightbox();
 			}
-			gallery = [];
-			galleryIdx = 0;
 		});
 
 		document.addEventListener("keydown", (event) => {
@@ -386,10 +484,11 @@ function initChrome() {
 				.map((btn) => ({
 					src: btn.dataset.zoomSrc ?? "",
 					alt: btn.dataset.zoomAlt ?? "",
+					sourceEl: btn.querySelector<HTMLImageElement>("img") ?? undefined,
 				}))
 				.filter((item) => item.src);
 			const startIdx = Math.max(0, buttons.indexOf(shotBtn));
-			openLightbox(items, startIdx);
+			void openLightbox(items, startIdx);
 
 			return;
 		}
@@ -412,10 +511,11 @@ function initChrome() {
 				.map((img) => ({
 					src: img.currentSrc || img.src,
 					alt: img.alt,
+					sourceEl: img,
 				}))
 				.filter((item) => item.src);
 			const startIdx = Math.max(0, imgs.indexOf(proseImg));
-			openLightbox(items, startIdx);
+			void openLightbox(items, startIdx);
 
 			return;
 		}

@@ -12,3 +12,10 @@ TELEGRAM_CHANNEL_ID=-1000000000000
 
 # Optional Bearer token for POST /api/notes CLI publishing
 NOTES_API_TOKEN=replace-with-cli-token
+
+# GitHub OAuth App secret & HMAC cookie signing secret for discussions / annotations
+GITHUB_CLIENT_SECRET=replace-with-github-oauth-secret
+SESSION_SECRET=replace-with-random-session-secret
+
+# Optional Telegram DM chat ID notified on new comments / annotations
+TELEGRAM_ADMIN_CHAT_ID=

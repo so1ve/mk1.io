@@ -6,16 +6,6 @@ on:
       - main
   schedule:
     - cron: "17 */6 * * *"
-  discussion:
-    types:
-      - created
-      - edited
-      - deleted
-  discussion_comment:
-    types:
-      - created
-      - edited
-      - deleted
   workflow_dispatch: {}
 
 concurrency:

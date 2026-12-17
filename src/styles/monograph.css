@@ -1441,26 +1441,23 @@ body {
 	border: 0;
 	background: transparent;
 	box-shadow: none;
-	transition:
-		opacity 160ms ease-out,
-		transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lightbox[open] {
 	display: flex;
 }
 
-@starting-style {
-	.lightbox[open] {
-		opacity: 0;
-		transform: scale(0.96);
-	}
-}
-
 .lightbox::backdrop {
 	background: rgb(16 15 13 / 0.82);
 	backdrop-filter: blur(6px);
 	-webkit-backdrop-filter: blur(6px);
+	transition: opacity 180ms ease-out;
+}
+
+@starting-style {
+	.lightbox[open]::backdrop {
+		opacity: 0;
+	}
 }
 
 :root[data-theme="dark"] .lightbox::backdrop {
@@ -1494,6 +1491,21 @@ body {
 	font-size: 0.8125rem;
 	line-height: 1.5;
 	text-align: center;
+	transition: opacity 160ms ease-out;
+}
+
+@starting-style {
+	.lightbox[open] .lightbox-caption {
+		opacity: 0;
+	}
+}
+
+.image-zoom-transition {
+	view-transition-name: image-zoom;
+}
+
+:root:has(.image-zoom-transition) {
+	view-transition-name: none;
 }
 
 .note-code {
@@ -2842,46 +2854,189 @@ body {
 }
 
 /* =====================================================================
-   COMMENTS (STATIC DISCUSSIONS + ON-DEMAND GISCUS)
+   DISCUSSIONS & INLINE TEXT-SELECTION ANNOTATIONS
    ===================================================================== */
 .comment-head {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	margin-bottom: 1.35rem;
+	margin-bottom: 1.25rem;
 }
 
-.comment-toggle-btn {
+.comment-signin-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.45rem;
+	padding: 0.36rem 0.72rem;
+	border: 1px solid var(--rail);
+	border-radius: 4px;
+	background: var(--paper-raised);
+	color: var(--ink-body);
+	font: 450 12.5px/1.2 var(--font-sans);
+	text-decoration: none;
+	cursor: pointer;
+	transition:
+		border-color 90ms ease-out,
+		color 90ms ease-out,
+		background-color 90ms ease-out;
+}
+
+.comment-signin-btn svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+
+.comment-signin-btn:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+	background: var(--paper-hover);
+}
+
+.comment-signin-btn.is-full {
+	width: 100%;
+	padding: 0.52rem 0.85rem;
+}
+
+.comment-user {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--ink-muted);
+	font: 400 12.5px/1 var(--font-mono);
+}
+
+.comment-user-avatar {
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	object-fit: cover;
+	border: 1px solid var(--hairline);
+}
+
+.comment-signout-btn {
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: var(--ink-muted);
-	font: 450 12.5px/1 var(--font-sans);
+	color: var(--ink-faint);
+	font: 450 12px/1 var(--font-sans);
 	text-decoration: underline;
 	text-decoration-color: var(--hairline);
-	text-underline-offset: 0.28em;
-	text-decoration-thickness: 1px;
+	text-underline-offset: 0.24em;
 	cursor: pointer;
-	transition:
-		color 90ms ease-out,
-		text-decoration-color 90ms ease-out;
+	transition: color 90ms ease-out;
 }
 
-.comment-toggle-btn:hover {
-	color: var(--accent);
-	text-decoration-color: var(--accent);
+.comment-signout-btn:hover {
+	color: var(--ink-strong);
+}
+
+.comment-form {
+	margin-bottom: 1.25rem;
+}
+
+.comment-form.is-reply {
+	margin: 0.65rem 0 0.2rem;
+}
+
+.comment-form.is-drawer {
+	margin: 0;
+}
+
+.comment-textarea {
+	display: block;
+	width: 100%;
+	min-height: 4.5rem;
+	padding: 0.65rem 0.8rem;
+	border: 1px solid var(--rail);
+	border-radius: 4px;
+	background: var(--paper-raised);
+	color: var(--ink-strong);
+	font: 400 0.9rem/1.65 var(--font-sans);
+	resize: vertical;
+	transition: border-color 90ms ease-out;
+}
+
+.comment-textarea:focus {
+	outline: none;
+	border-color: var(--accent);
+}
+
+.comment-textarea::placeholder {
+	color: var(--ink-faint);
+}
+
+.comment-form-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-top: 0.5rem;
+}
+
+.comment-form-btns {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-left: auto;
+}
+
+.comment-form-error {
+	color: #a93b3b;
+	font-size: 12px;
+}
+
+:root[data-theme="dark"] .comment-form-error {
+	color: #e08282;
+}
+
+.comment-submit-btn {
+	margin-left: auto;
+	padding: 0.36rem 0.85rem;
+	border: 1px solid var(--accent);
+	border-radius: 4px;
+	background: var(--accent);
+	color: var(--paper);
+	font: 500 12.5px/1.2 var(--font-sans);
+	cursor: pointer;
+	transition: opacity 90ms ease-out;
+}
+
+.comment-submit-btn:hover:not(:disabled) {
+	opacity: 0.88;
+}
+
+.comment-submit-btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.comment-cancel-btn {
+	padding: 0.36rem 0.65rem;
+	border: 1px solid var(--hairline);
+	border-radius: 4px;
+	background: transparent;
+	color: var(--ink-muted);
+	font: 450 12.5px/1.2 var(--font-sans);
+	cursor: pointer;
+}
+
+.comment-cancel-btn:hover {
+	color: var(--ink-strong);
+	border-color: var(--rail);
 }
 
 .comment-item {
-	padding: 0.85rem 0;
+	padding: 0.9rem 0;
 	border-top: 1px solid var(--hairline);
 }
 
 .comment-meta {
 	display: flex;
 	align-items: center;
-	gap: 0.6rem;
+	gap: 0.55rem;
 	margin-bottom: 0.4rem;
 	font-size: 12px;
 }
@@ -2915,10 +3070,11 @@ body {
 	font-size: 0.925rem;
 	line-height: 1.72;
 	color: var(--ink-body);
+	overflow-wrap: anywhere;
 }
 
 .comment-body p {
-	margin: 0 0 0.65em;
+	margin: 0 0 0.6em;
 }
 
 .comment-body p:last-child {
@@ -2932,6 +3088,94 @@ body {
 	text-underline-offset: 0.2em;
 }
 
+.comment-body code {
+	padding: 0.1em 0.34em;
+	border-radius: 3px;
+	background: var(--code-inline);
+	font: 400 0.84em/1.4 var(--font-mono);
+}
+
+.comment-body pre {
+	margin: 0.6rem 0;
+	padding: 0.65rem 0.8rem;
+	overflow-x: auto;
+	border: 1px solid var(--hairline);
+	border-radius: 4px;
+	background: var(--code-bg);
+}
+
+.comment-body pre code {
+	padding: 0;
+	background: transparent;
+}
+
+.comment-body blockquote {
+	margin: 0.55rem 0;
+	padding-left: 0.75rem;
+	border-left: 2px solid var(--rail);
+	color: var(--ink-muted);
+}
+
+.comment-body ul {
+	margin: 0.45rem 0;
+	padding-left: 1.2rem;
+}
+
+.comment-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	margin-top: 0.5rem;
+}
+
+.comment-act-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.16rem 0.38rem;
+	border: 1px solid transparent;
+	border-radius: 3px;
+	background: transparent;
+	color: var(--ink-faint);
+	font: 450 11.5px/1.2 var(--font-sans);
+	cursor: pointer;
+	transition:
+		color 90ms ease-out,
+		background-color 90ms ease-out,
+		border-color 90ms ease-out;
+}
+
+.comment-act-btn svg {
+	width: 13px;
+	height: 13px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.7;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.comment-act-btn:hover {
+	color: var(--ink-strong);
+	background: var(--paper-hover);
+}
+
+.comment-act-btn.is-on {
+	color: var(--accent);
+	border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+	background: var(--accent-soft);
+}
+
+.comment-act-btn.is-danger[data-armed="true"] {
+	color: #a93b3b;
+	border-color: color-mix(in srgb, #a93b3b 35%, transparent);
+}
+
+:root[data-theme="dark"] .comment-act-btn.is-danger[data-armed="true"] {
+	color: #e08282;
+	border-color: color-mix(in srgb, #e08282 35%, transparent);
+}
+
 .comment-replies {
 	margin: 0.75rem 0 0 1.25rem;
 	padding-left: 1rem;
@@ -2939,10 +3183,298 @@ body {
 }
 
 .comment-empty {
-	padding: 1rem 0 0;
+	margin: 0;
+	padding: 0.85rem 0 0;
 	border-top: 1px solid var(--hairline);
 	color: var(--ink-faint);
 	font-size: 0.875rem;
+}
+
+/* Inline text-selection highlights & summary strip */
+.prose.is-over-annot {
+	cursor: pointer;
+}
+
+::highlight(mk-annot) {
+	background-color: color-mix(in srgb, var(--accent) 13%, transparent);
+	text-decoration: underline dotted var(--accent);
+	text-underline-offset: 0.22em;
+}
+
+::highlight(mk-annot-active) {
+	background-color: color-mix(in srgb, var(--accent) 26%, transparent);
+	text-decoration: underline solid var(--accent);
+	text-underline-offset: 0.22em;
+}
+
+.annot-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-top: 2.5rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--hairline);
+	font-size: 12.5px;
+}
+
+.annot-summary-btn {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--accent);
+	font: 500 12.5px/1.2 var(--font-sans);
+	text-decoration: underline;
+	text-decoration-color: var(--link-line);
+	text-underline-offset: 0.26em;
+	cursor: pointer;
+	transition: text-decoration-color 90ms ease-out;
+}
+
+.annot-summary-btn:hover {
+	text-decoration-color: var(--accent);
+}
+
+.annot-summary-empty,
+.annot-summary-hint {
+	color: var(--ink-faint);
+}
+
+/* Floating selection popover */
+.annot-popover {
+	position: fixed;
+	z-index: 60;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.36rem;
+	padding: 0.36rem 0.68rem;
+	border: 1px solid var(--rail);
+	border-radius: 4px;
+	background: var(--ink-strong);
+	color: var(--paper);
+	font: 500 12px/1.1 var(--font-sans);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+	cursor: pointer;
+}
+
+.annot-popover[hidden] {
+	display: none;
+}
+
+.annot-popover svg {
+	width: 13px;
+	height: 13px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* Annotation side drawer (desktop right sheet / mobile bottom sheet) */
+.annot-drawer {
+	width: min(26.5rem, 100vw);
+	max-width: 100vw;
+	height: 100dvh;
+	max-height: 100dvh;
+	margin: 0 0 0 auto;
+	padding: 0;
+	border: 0;
+	border-left: 1px solid var(--rail);
+	background-color: var(--paper);
+	background-image: var(--paper-grain);
+	background-size: 256px 256px;
+	color: var(--ink-body);
+	box-shadow: -12px 0 42px rgb(26 25 22 / 0.14);
+	outline: none;
+	transition:
+		opacity 160ms ease-out,
+		transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme="dark"] .annot-drawer {
+	box-shadow: -12px 0 48px rgb(0 0 0 / 0.55);
+}
+
+.annot-drawer[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+@starting-style {
+	.annot-drawer[open] {
+		opacity: 0;
+		transform: translateX(18px);
+	}
+}
+
+.annot-drawer::backdrop {
+	background: rgb(24 22 18 / 0.28);
+	backdrop-filter: blur(2px);
+	-webkit-backdrop-filter: blur(2px);
+}
+
+:root[data-theme="dark"] .annot-drawer::backdrop {
+	background: rgb(0 0 0 / 0.54);
+}
+
+.annot-drawer-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	flex: none;
+	padding: 1rem 1.25rem;
+	border-bottom: 1px solid var(--hairline);
+}
+
+.annot-drawer-title {
+	margin: 0;
+	color: var(--ink-strong);
+	font-family: var(--font-serif);
+	font-size: 1.05rem;
+	font-weight: 600;
+}
+
+.annot-drawer-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--ink-muted);
+	cursor: pointer;
+}
+
+.annot-drawer-close:hover {
+	background: var(--paper-hover);
+	color: var(--ink-strong);
+}
+
+.annot-drawer-close svg {
+	width: 15px;
+	height: 15px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+}
+
+.annot-drawer-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 1rem 1.25rem;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.annot-drawer-body .comment-item:first-child {
+	border-top: 0;
+	padding-top: 0;
+}
+
+.annot-drawer-foot {
+	flex: none;
+	padding: 0.9rem 1.25rem 1.05rem;
+	border-top: 1px solid var(--hairline);
+	background: var(--paper);
+}
+
+.annot-passage {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+	padding: 0.55rem 0.75rem;
+	border-left: 2px solid var(--accent);
+	background: var(--paper-soft);
+}
+
+.annot-passage-text {
+	margin: 0;
+	color: var(--ink-body);
+	font-family: var(--font-serif);
+	font-size: 0.875rem;
+	line-height: 1.65;
+	overflow-wrap: anywhere;
+}
+
+.annot-copy-quote {
+	flex: none;
+	padding: 0.16rem 0.42rem;
+	border: 1px solid var(--hairline);
+	border-radius: 3px;
+	background: var(--paper-raised);
+	color: var(--ink-muted);
+	font: 400 11px/1.2 var(--font-mono);
+	cursor: pointer;
+}
+
+.annot-copy-quote:hover {
+	color: var(--ink-strong);
+	border-color: var(--rail);
+}
+
+.annot-card-quote {
+	display: block;
+	width: 100%;
+	margin: 0 0 0.6rem;
+	padding: 0.35rem 0.6rem;
+	border: 0;
+	border-left: 2px solid var(--accent);
+	background: var(--paper-soft);
+	color: var(--ink-muted);
+	font-family: var(--font-serif);
+	font-size: 0.84rem;
+	line-height: 1.55;
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color 90ms ease-out,
+		color 90ms ease-out;
+}
+
+.annot-card-quote:hover {
+	background: var(--accent-soft);
+	color: var(--ink-strong);
+}
+
+.annot-card-quote.is-orphaned {
+	border-left-color: var(--hairline);
+	color: var(--ink-faint);
+	text-decoration: line-through;
+	cursor: default;
+}
+
+.annot-card-quote.is-orphaned:hover {
+	background: var(--paper-soft);
+	color: var(--ink-faint);
+}
+
+@media (max-width: 860px) {
+	.annot-drawer {
+		width: 100vw;
+		height: auto;
+		max-height: 84dvh;
+		margin: auto 0 0;
+		border-left: 0;
+		border-top: 1px solid var(--rail);
+		border-radius: 10px 10px 0 0;
+	}
+
+	@starting-style {
+		.annot-drawer[open] {
+			opacity: 0;
+			transform: translateY(18px);
+		}
+	}
 }
 
 /* =====================================================================
@@ -3764,6 +4296,10 @@ html:has(.search-modal[open]) {
 /* =====================================================================
    VIEW TRANSITIONS — INSTANT PAGE SWAP WITH SLIDING ACTIVE BAR
    ===================================================================== */
+::view-transition {
+	pointer-events: none;
+}
+
 ::view-transition-old(root) {
 	animation: none;
 	opacity: 0;
@@ -3792,9 +4328,17 @@ html:has(.search-modal[open]) {
 	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+::view-transition-group(image-zoom) {
+	z-index: 40;
+	animation-duration: 210ms;
+	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.rail-indicator.is-animated,
-	.lightbox {
+	.lightbox::backdrop,
+	.lightbox-caption,
+	.annot-drawer {
 		transition: none;
 	}
 

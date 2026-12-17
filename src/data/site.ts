@@ -14,12 +14,6 @@ export const SITE = {
 	dotfilesUrl: "https://github.com/so1ve/nixos",
 	avatarFallback: "/images/avatar.webp",
 	years: "2020–2026",
-	giscus: {
-		repo: "so1ve/blog.mk1.io",
-		repoId: "R_kgDOUGOdyg",
-		category: "Announcements",
-		categoryId: "DIC_kwDOUGOdys4DEXAH",
-	},
 } as const;
 
 export const COLOPHON_SWATCHES = [

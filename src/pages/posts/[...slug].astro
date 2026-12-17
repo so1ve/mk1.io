@@ -1,7 +1,7 @@
 ---
 import { render } from "astro:content";
 
-import StaticComments from "../../components/StaticComments.astro";
+import Discussion from "../../components/Discussion.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { formatDate, renderInlineCodeHtml } from "../../lib/format";
 import { type PostSummary, getPublishedPosts } from "../../lib/posts";
@@ -89,11 +89,12 @@ const repost = post.entry.data.repost;
 		<div class="prose">
 			<Content />
 		</div>
+		<div class="annot-summary" id="annot-summary" hidden></div>
 	</article>
 
 	<div class="plate-seam" aria-hidden="true"></div>
 
-	<StaticComments discussionTerm={post.discussionTerm} />
+	<Discussion pageKey={post.url} annotatable />
 
 	{
 		tocHeadings.length > 0 && (
