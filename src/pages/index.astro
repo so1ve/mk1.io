@@ -1,12 +1,10 @@
 ---
 import ContributionCalendar from "../components/ContributionCalendar.astro";
-import FriendAvatar from "../components/FriendAvatar.astro";
 import ProjectCard from "../components/ProjectCard.astro";
 import SocialLinks from "../components/SocialLinks.astro";
 import { SITE } from "../data/site";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { formatDate } from "../lib/format";
-import { getFriends } from "../lib/friends";
 import { fetchContributions, fetchPinnedProjects } from "../lib/github";
 import { getPublishedPosts } from "../lib/posts";
 
@@ -16,10 +14,8 @@ const [contributions, pinned, posts] = await Promise.all([
 	getPublishedPosts(),
 ]);
 
-const friends = getFriends();
 const leadPost = posts[0];
 const recentPosts = posts.slice(1, 6);
-const inlineFriends = friends.slice(0, 12);
 ---
 
 <BaseLayout activeNav="home">
@@ -101,32 +97,6 @@ const inlineFriends = friends.slice(0, 12);
 			</div>
 			<div class="proj-list">
 				{pinned.map((project) => <ProjectCard project={project} />)}
-			</div>
-		</div>
-
-		<div class="sec-block">
-			<div class="sec-head">
-				<h2 class="sec-title">Friends</h2>
-				<a class="sec-more" href="/friends">All {friends.length} →</a>
-			</div>
-			<div class="friends-inline">
-				{
-					inlineFriends.map((friend) => (
-						<a
-							class="friend-name-link"
-							href={friend.url}
-							target="_blank"
-							rel="noopener"
-						>
-							<FriendAvatar
-								name={friend.name}
-								avatar={friend.avatar}
-								size="sm"
-							/>
-							<span>{friend.name}</span>
-						</a>
-					))
-				}
 			</div>
 		</div>
 	</section>

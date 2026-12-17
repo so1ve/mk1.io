@@ -2,24 +2,23 @@
 export interface Props {
 	name: string;
 	avatar: string | null;
-	size: "sm" | "md";
 }
 
-const { name, avatar, size } = Astro.props;
+const { name, avatar } = Astro.props;
 const initial = ([...name][0] ?? "?").toUpperCase();
 ---
 
 {
 	avatar ? (
 		<img
-			class={`friend-avatar is-${size}`}
+			class="friend-avatar"
 			src={avatar}
 			alt=""
 			loading="lazy"
 			decoding="async"
 		/>
 	) : (
-		<span class={`friend-avatar is-${size}`} aria-hidden="true">
+		<span class="friend-avatar" aria-hidden="true">
 			{initial}
 		</span>
 	)
