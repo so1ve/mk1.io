@@ -1,0 +1,171 @@
+---
+import ContributionCalendar from "../components/ContributionCalendar.astro";
+import FriendAvatar from "../components/FriendAvatar.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import { SITE } from "../data/site";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { formatDate } from "../lib/format";
+import { getFriends } from "../lib/friends";
+import { fetchContributions, fetchPinnedProjects } from "../lib/github";
+import { remixIconSvg } from "../lib/icons";
+import { getPublishedPosts } from "../lib/posts";
+
+const [contributions, pinned, posts] = await Promise.all([
+	fetchContributions(),
+	fetchPinnedProjects(),
+	getPublishedPosts(),
+]);
+
+const friends = getFriends();
+const leadPost = posts[0];
+const recentPosts = posts.slice(1, 6);
+const inlineFriends = friends.slice(0, 12);
+
+const githubIcon = remixIconSvg("github-line");
+const xIcon = remixIconSvg("twitter-x-line");
+const rssIcon = remixIconSvg("rss-line");
+const sponsorIcon = remixIconSvg("heart-line");
+---
+
+<BaseLayout activeNav="home">
+	<section class="paper-plate is-cover">
+		<div class="cover-stage">
+			<canvas class="cover-field" id="cover-field" aria-hidden="true"></canvas>
+			<div class="cover-content">
+				<div class="cover-profile">
+					<img
+						class="cover-avatar"
+						src={SITE.avatarFallback}
+						alt={SITE.name}
+						width="68"
+						height="68"
+					/>
+					<div>
+						<h1 class="cover-name">
+							{SITE.name}<span>{SITE.handle}</span>
+						</h1>
+						<p class="cover-bio">{SITE.bio}</p>
+						<div class="cover-links">
+							<a
+								class="cover-link"
+								href={SITE.githubUrl}
+								target="_blank"
+								rel="noopener"
+							>
+								<Fragment set:html={githubIcon} />
+								<span>GitHub</span>
+							</a>
+							<a
+								class="cover-link"
+								href={SITE.xUrl}
+								target="_blank"
+								rel="noopener"
+								aria-label="X"
+								title="X"
+							>
+								<Fragment set:html={xIcon} />
+							</a>
+							<a class="cover-link" href="/rss.xml">
+								<Fragment set:html={rssIcon} />
+								<span>RSS</span>
+							</a>
+							<a
+								class="cover-link"
+								href={SITE.sponsorUrl}
+								target="_blank"
+								rel="noopener"
+							>
+								<Fragment set:html={sponsorIcon} />
+								<span>Sponsor</span>
+							</a>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<ContributionCalendar days={contributions} />
+		</div>
+	</section>
+
+	<div class="plate-seam" aria-hidden="true"></div>
+
+	<section class="paper-plate">
+		<div class="sec-block">
+			<div class="sec-head">
+				<h2 class="sec-title">Writing</h2>
+				<a class="sec-more" href="/writing">All posts →</a>
+			</div>
+
+			{
+				leadPost && (
+					<a class="lead-entry" href={leadPost.url}>
+						<div class="lead-meta">
+							<span>{formatDate(leadPost.published)}</span>
+							<span class="cat">
+								{leadPost.subcategory
+									? `${leadPost.category} / ${leadPost.subcategory}`
+									: leadPost.category}
+							</span>
+						</div>
+						<h3 class="lead-title">{leadPost.title}</h3>
+						{leadPost.excerpt && <p class="lead-excerpt">{leadPost.excerpt}</p>}
+					</a>
+				)
+			}
+
+			<ul class="entry-list">
+				{
+					recentPosts.map((post) => (
+						<li>
+							<a class="entry-row" href={post.url}>
+								<span class="entry-title">{post.title}</span>
+								<span class="entry-right">
+									<span class="entry-cat">
+										{post.subcategory ?? post.category}
+									</span>
+									<span class="entry-date">{formatDate(post.published)}</span>
+								</span>
+							</a>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+
+		<div class="sec-block">
+			<div class="sec-head">
+				<h2 class="sec-title">Projects</h2>
+				<a class="sec-more" href="/projects">All projects →</a>
+			</div>
+			<div class="proj-list">
+				{pinned.map((project) => <ProjectCard project={project} />)}
+			</div>
+		</div>
+
+		<div class="sec-block">
+			<div class="sec-head">
+				<h2 class="sec-title">Friends</h2>
+				<a class="sec-more" href="/friends">All {friends.length} →</a>
+			</div>
+			<div class="friends-inline">
+				{
+					inlineFriends.map((friend) => (
+						<a
+							class="friend-name-link"
+							href={friend.url}
+							target="_blank"
+							rel="noopener"
+						>
+							<FriendAvatar
+								name={friend.name}
+								avatar={friend.avatar}
+								size="sm"
+							/>
+							<span>{friend.name}</span>
+						</a>
+					))
+				}
+			</div>
+		</div>
+	</section>
+</BaseLayout>

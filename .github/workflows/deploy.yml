@@ -1,20 +1,65 @@
-name: Rebuild Cloudflare Pages
+name: Deploy
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: "17 */6 * * *"
-  workflow_dispatch:
+  discussion:
+    types:
+      - created
+      - edited
+      - deleted
+  discussion_comment:
+    types:
+      - created
+      - edited
+      - deleted
+  workflow_dispatch: {}
 
-permissions: {}
+concurrency:
+  group: cloudflare-workers-production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  discussions: read
 
 jobs:
   deploy:
+    name: Deploy to Cloudflare Workers
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Cloudflare Pages build
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Cloudflare types
+        run: pnpm cf-typegen
+
+      - name: Build
+        run: pnpm build
         env:
-          CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
-        run: |
-          curl --fail-with-body --silent --show-error \
-            --connect-timeout 10 --max-time 60 \
-            --request POST "$CLOUDFLARE_DEPLOY_HOOK"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Apply D1 migrations
+        if: ${{ vars.CLOUDFLARE_D1_DATABASE_ID != '' }}
+        run: pnpm exec cf d1 migrations apply "${{ vars.CLOUDFLARE_D1_DATABASE_ID }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy Worker
+        run: pnpm exec cf deploy --prebuilt
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

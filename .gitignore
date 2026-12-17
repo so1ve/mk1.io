@@ -1,10 +1,14 @@
 node_modules
 *.log*
-.nuxt
-.nitro
+.astro
+.cloudflare
+.wrangler
+.dev.vars
 .cache
 .output
 .env
+.env.*
+!.dev.vars.example
 dist
 .devenv
 .direnv

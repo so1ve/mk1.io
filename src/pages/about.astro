@@ -1,0 +1,175 @@
+---
+import { COLOPHON_SWATCHES, SITE } from "../data/site";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { remixIconSvg } from "../lib/icons";
+
+const githubIcon = remixIconSvg("github-line");
+const xIcon = remixIconSvg("twitter-x-line");
+const sponsorIcon = remixIconSvg("heart-line");
+const mailIcon = remixIconSvg("mail-line");
+---
+
+<BaseLayout
+	title="About"
+	description="About Ray (@so1ve) and the mk1.io colophon."
+	activeNav="about"
+>
+	<section class="paper-plate">
+		<div class="about-spread">
+			<aside class="about-aside">
+				<div class="portrait-mat">
+					<img
+						class="portrait-img"
+						src={SITE.avatarFallback}
+						alt={SITE.name}
+						width="200"
+						height="200"
+					/>
+				</div>
+				<ul class="portrait-facts">
+					<li><span>Handle</span><span>{SITE.handle}</span></li>
+					<li><span>Beijing</span><span id="beijing-clock">--:-- CST</span></li>
+				</ul>
+			</aside>
+
+			<div>
+				<h1 class="about-statement">I maintain open source tools.</h1>
+				<div class="about-prose">
+					<p>
+						Studying in Beijing. Currently focused on{" "}
+						<a href="https://github.com/ekesti" target="_blank" rel="noopener">
+							@ekesti
+						</a>, building small, self-contained libraries and utilities.
+					</p>
+				</div>
+
+				<div class="cover-links" style="margin-top: 1.5rem;">
+					<a
+						class="cover-link"
+						href={SITE.githubUrl}
+						target="_blank"
+						rel="noopener"
+					>
+						<Fragment set:html={githubIcon} />
+						<span>GitHub</span>
+					</a>
+					<a
+						class="cover-link"
+						href={SITE.xUrl}
+						target="_blank"
+						rel="noopener"
+						aria-label="X"
+						title="X"
+					>
+						<Fragment set:html={xIcon} />
+					</a>
+					<a
+						class="cover-link"
+						href={SITE.sponsorUrl}
+						target="_blank"
+						rel="noopener"
+					>
+						<Fragment set:html={sponsorIcon} />
+						<span>Sponsor</span>
+					</a>
+					<a class="cover-link" href={`mailto:${SITE.email}`}>
+						<Fragment set:html={mailIcon} />
+						<span>Email</span>
+					</a>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div class="plate-seam" aria-hidden="true"></div>
+
+	<section class="paper-plate is-compact">
+		<div class="sec-head">
+			<h2 class="sec-title">Colophon</h2>
+		</div>
+
+		<div class="type-specimens">
+			<div class="type-cell">
+				<span
+					class="type-sample"
+					style="font-family: var(--font-serif); font-weight: 600;"
+				>
+					Aa 永
+				</span>
+				<div class="type-name">Source Serif 4</div>
+				<div class="type-role">Serif</div>
+			</div>
+			<div class="type-cell">
+				<span
+					class="type-sample"
+					style="font-family: var(--font-sans); font-weight: 500;"
+				>
+					Aa 永
+				</span>
+				<div class="type-name">Geist</div>
+				<div class="type-role">Sans</div>
+			</div>
+			<div class="type-cell">
+				<span
+					class="type-sample"
+					style="font-family: var(--font-mono); font-size: 1.85rem;"
+				>
+					01 {"{}"}
+				</span>
+				<div class="type-name">IBM Plex Mono</div>
+				<div class="type-role">Mono</div>
+			</div>
+		</div>
+
+		<div class="swatch-strip" id="swatch-strip">
+			{
+				COLOPHON_SWATCHES.map((swatch) => (
+					<button class="swatch-btn" data-hex={swatch.hex} type="button">
+						<span class="swatch-chip" style={`background: ${swatch.hex};`} />
+						<span>
+							<span class="swatch-name">{swatch.name}</span>
+							<span class="swatch-hex">{swatch.hex}</span>
+						</span>
+					</button>
+				))
+			}
+		</div>
+	</section>
+</BaseLayout>
+
+<script>
+	const clockEl = document.querySelector<HTMLElement>("#beijing-clock");
+	if (clockEl) {
+		const target = clockEl;
+		const fmt = new Intl.DateTimeFormat("en-GB", {
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false,
+			timeZone: "Asia/Shanghai",
+		});
+		function tick() {
+			target.textContent = `${fmt.format(new Date())} CST`;
+		}
+		tick();
+		window.setInterval(tick, 30_000);
+	}
+
+	const strip = document.querySelector("#swatch-strip");
+	strip?.addEventListener("click", async (event) => {
+		const btn = (
+			event.target as HTMLElement | null
+		)?.closest<HTMLButtonElement>(".swatch-btn");
+		const hex = btn?.dataset.hex;
+		const hexEl = btn?.querySelector<HTMLElement>(".swatch-hex");
+		if (!hex || !hexEl) {
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(hex);
+		} catch {}
+		hexEl.textContent = "Copied";
+		window.setTimeout(() => {
+			hexEl.textContent = hex;
+		}, 1100);
+	});
+</script>

@@ -1,0 +1,246 @@
+---
+import { SITE } from "../data/site";
+
+import "@fontsource-variable/source-serif-4";
+import "@fontsource-variable/source-serif-4/wght-italic.css";
+import "@fontsource-variable/geist";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/400-italic.css";
+import "../styles/monograph.css";
+
+export interface Props {
+	title?: string;
+	description?: string;
+	activeNav?:
+		| "home"
+		| "writing"
+		| "notes"
+		| "projects"
+		| "uses"
+		| "friends"
+		| "about";
+	canonical?: string;
+	noindex?: boolean;
+	lang?: string;
+}
+
+const {
+	title,
+	description = SITE.description,
+	activeNav,
+	canonical,
+	noindex = false,
+	lang = "zh-CN",
+} = Astro.props;
+
+const pageTitle = title
+	? `${title} - ${SITE.name}`
+	: `${SITE.name} (${SITE.domain})`;
+const canonicalUrl = canonical ?? new URL(Astro.url.pathname, SITE.url).href;
+
+const NAV_ITEMS = [
+	{ key: "writing", label: "Writing", href: "/writing" },
+	{ key: "notes", label: "Notes", href: "/notes" },
+	{ key: "projects", label: "Projects", href: "/projects" },
+	{ key: "uses", label: "Uses", href: "/uses" },
+	{ key: "friends", label: "Friends", href: "/friends" },
+	{ key: "about", label: "About", href: "/about" },
+] as const;
+---
+
+<!doctype html>
+<html lang={lang} data-theme="light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{pageTitle}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonicalUrl} />
+		{noindex && <meta name="robots" content="noindex" />}
+		<link rel="icon" href="/favicon.ico" />
+		<link rel="me" href={SITE.githubUrl} />
+		<link
+			rel="alternate"
+			type="application/rss+xml"
+			title="Ray's Writing"
+			href="/rss.xml"
+		/>
+		<link
+			rel="alternate"
+			type="application/rss+xml"
+			title="Ray's Notes"
+			href="/notes/rss.xml"
+		/>
+		<meta
+			name="theme-color"
+			content="#f7f6f1"
+			media="(prefers-color-scheme: light)"
+		/>
+		<meta
+			name="theme-color"
+			content="#191816"
+			media="(prefers-color-scheme: dark)"
+		/>
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:type" content="website" />
+		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:creator" content="@so1v3" />
+		<script is:inline>
+			(() => {
+				let theme = "light";
+				try {
+					const stored = localStorage.getItem("mk-theme");
+					if (stored === "light" || stored === "dark") {
+						theme = stored;
+					} else if (
+						window.matchMedia("(prefers-color-scheme: dark)").matches
+					) {
+						theme = "dark";
+					}
+				} catch {}
+				document.documentElement.dataset.theme = theme;
+			})();
+		</script>
+	</head>
+	<body>
+		<div class="mk-app">
+			<div class="bed-layer" aria-hidden="true"></div>
+
+			<div class="mk-column">
+				<header class="mk-header">
+					<a class="brand-btn" href="/" aria-label="Ray, home">
+						<span class="brand-name">{SITE.name}</span>
+						<span class="brand-sub">{SITE.domain}</span>
+					</a>
+
+					<div class="header-right">
+						<nav class="mk-nav" aria-label="Primary">
+							{
+								NAV_ITEMS.map((item) => (
+									<a
+										class="nav-item"
+										href={item.href}
+										aria-current={activeNav === item.key ? "page" : undefined}
+									>
+										{item.label}
+									</a>
+								))
+							}
+						</nav>
+						<button
+							class="search-cell"
+							data-open-search
+							type="button"
+							aria-label="Search"
+							title="Search (/)"
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="11" cy="11" r="7"></circle>
+								<path d="m20 20-4-4"></path>
+							</svg>
+							<span class="search-label">Search</span>
+						</button>
+					</div>
+				</header>
+
+				<main class="mk-main">
+					<slot />
+				</main>
+
+				<footer class="mk-footer">
+					<span>{SITE.name} / {SITE.domain}</span>
+					<div class="footer-links">
+						<a href="/rss.xml">RSS</a>
+						<a href={SITE.githubUrl} target="_blank" rel="noopener">GitHub</a>
+						<span style="font-family: var(--font-mono);">{SITE.years}</span>
+					</div>
+				</footer>
+			</div>
+
+			<slot name="outside" />
+
+			<div class="margin-utils" aria-label="Page controls">
+				<button
+					class="util-btn"
+					id="util-theme"
+					type="button"
+					aria-label="Toggle color theme"
+					title="Toggle theme"
+				>
+					<svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path>
+					</svg>
+					<svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="12" cy="12" r="4"></circle>
+						<path
+							d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+						>
+						</path>
+					</svg>
+				</button>
+				<button
+					class="util-btn"
+					id="util-top"
+					type="button"
+					aria-label="Back to top"
+					title="Back to top"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M12 19V5M5 12l7-7 7 7"></path>
+					</svg>
+				</button>
+			</div>
+
+			<dialog class="search-modal" id="search-modal" aria-label="Search mk1.io">
+				<div class="search-head">
+					<svg class="search-head-icon" viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="11" cy="11" r="7"></circle>
+						<path d="m20 20-4-4"></path>
+					</svg>
+					<input
+						class="search-input"
+						id="search-input"
+						type="search"
+						placeholder="Search posts and projects..."
+						autocomplete="off"
+						spellcheck="false"
+					/>
+					<button
+						class="search-clear"
+						id="clear-search"
+						type="button"
+						aria-label="Clear query"
+						hidden
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M18 6 6 18M6 6l12 12"></path>
+						</svg>
+					</button>
+					<button
+						class="search-close"
+						id="close-search"
+						type="button"
+						aria-label="Close search"
+					>
+						Esc
+					</button>
+				</div>
+				<div class="search-body">
+					<div class="search-status" id="search-status" aria-live="polite">
+					</div>
+					<div
+						class="search-results"
+						id="search-results"
+						role="listbox"
+						aria-label="Search results"
+					>
+					</div>
+				</div>
+			</dialog>
+		</div>
+
+		<script src="../scripts/chrome.ts"></script>
+	</body>
+</html>

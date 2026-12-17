@@ -1,0 +1,8 @@
+.astro/
+.cloudflare/
+.devenv/
+dist/
+node_modules/
+pnpm-lock.yaml
+screenshots/
+src/content/posts/

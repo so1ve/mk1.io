@@ -1,0 +1,172 @@
+---
+import { render } from "astro:content";
+
+import StaticComments from "../../components/StaticComments.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { formatDate, renderInlineCodeHtml } from "../../lib/format";
+import { type StaticDiscussion, fetchStaticComments } from "../../lib/github";
+import { type PostSummary, getPublishedPosts } from "../../lib/posts";
+
+export async function getStaticPaths() {
+	const posts = await getPublishedPosts();
+	const snapshot = await fetchStaticComments(
+		posts.map((post) => post.discussionTerm),
+	);
+
+	return posts.map((post) => ({
+		params: { slug: post.slug },
+		props: {
+			post,
+			discussion: snapshot.discussions.get(post.discussionTerm),
+			commentsAvailable: snapshot.available,
+		},
+	}));
+}
+
+interface Props {
+	post: PostSummary;
+	discussion?: StaticDiscussion;
+	commentsAvailable: boolean;
+}
+
+const { post, discussion, commentsAvailable } = Astro.props;
+const { Content, headings } = await render(post.entry);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const repost = post.entry.data.repost;
+---
+
+<BaseLayout
+	title={post.title}
+	description={post.excerpt || undefined}
+	activeNav="writing"
+	canonical={repost?.url}
+	noindex={Boolean(repost)}
+>
+	<article class="paper-plate">
+		<a class="back-link" href="/writing">← Writing</a>
+
+		<header>
+			<div class="article-meta">
+				<a
+					class="meta-cat"
+					href={`/writing?cat=${encodeURIComponent(post.category)}`}
+					style="text-decoration: none;"
+				>
+					{post.category}
+				</a>
+				{
+					post.subcategory && (
+						<>
+							<span>/</span>
+							<a
+								class="meta-cat"
+								href={`/writing?cat=${encodeURIComponent(post.category)}&sub=${encodeURIComponent(post.subcategory)}`}
+								style="text-decoration: none;"
+							>
+								{post.subcategory}
+							</a>
+						</>
+					)
+				}
+				<span>/</span>
+				<time datetime={post.published.toISOString().slice(0, 10)}>
+					{formatDate(post.published)}
+				</time>
+			</div>
+
+			<h1 class="article-h1">{post.title}</h1>
+			{
+				post.description && (
+					<p
+						class="article-lead"
+						set:html={renderInlineCodeHtml(post.description)}
+					/>
+				)
+			}
+			{
+				repost && (
+					<div class="repost-banner">
+						Reposted from{" "}
+						<a href={repost.url} target="_blank" rel="noopener">
+							{repost.author ? `${repost.author} (${repost.url})` : repost.url}
+						</a>
+					</div>
+				)
+			}
+			<hr class="article-rule" />
+		</header>
+
+		<div class="prose">
+			<Content />
+		</div>
+	</article>
+
+	<div class="plate-seam" aria-hidden="true"></div>
+
+	<StaticComments
+		discussion={discussion}
+		commentsAvailable={commentsAvailable}
+		discussionTerm={post.discussionTerm}
+	/>
+
+	{
+		tocHeadings.length > 0 && (
+			<aside
+				slot="outside"
+				class="left-toc"
+				id="article-left-toc"
+				aria-label="Contents"
+			>
+				<nav class="left-toc-list" id="left-toc-list">
+					{tocHeadings.map((h, idx) => (
+						<a
+							class:list={[
+								"left-toc-link",
+								h.depth === 3 && "is-h3",
+								idx === 0 && "is-active",
+							]}
+							href={`#${h.slug}`}
+							data-toc-slug={h.slug}
+						>
+							{h.text}
+						</a>
+					))}
+				</nav>
+			</aside>
+		)
+	}
+</BaseLayout>
+
+<script>
+	const tocLinks = [
+		...document.querySelectorAll<HTMLAnchorElement>(
+			"#left-toc-list [data-toc-slug]",
+		),
+	];
+	if (tocLinks.length > 0) {
+		const targets = tocLinks
+			.map((link) => {
+				const id = link.dataset.tocSlug;
+
+				return id
+					? document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
+					: null;
+			})
+			.filter((el): el is HTMLElement => el !== null);
+
+		function syncToc() {
+			let activeIdx = 0;
+			for (const [i, target] of targets.entries()) {
+				if (target!.getBoundingClientRect().top <= 140) {
+					activeIdx = i;
+				}
+			}
+			for (const [idx, link] of tocLinks.entries()) {
+				link.classList.toggle("is-active", idx === activeIdx);
+			}
+		}
+
+		window.addEventListener("scroll", syncToc, { passive: true });
+		syncToc();
+	}
+</script>

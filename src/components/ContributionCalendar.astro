@@ -1,0 +1,128 @@
+---
+import { formatDate } from "../lib/format";
+import type { ContributionDay } from "../lib/github";
+
+export interface Props {
+	days: ContributionDay[];
+}
+
+const { days } = Astro.props;
+
+const MONTH_SHORT = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+];
+
+const total = days.reduce((sum, day) => sum + day.count, 0);
+const defaultReadout = `${total.toLocaleString("en-US")} contributions in the last year`;
+
+const firstDate = days[0] ? new Date(`${days[0].date}T00:00:00Z`) : null;
+const padCount = firstDate ? firstDate.getUTCDay() : 0;
+const weeks = Math.max(1, Math.ceil((padCount + days.length) / 7));
+
+interface MonthMarker {
+	label: string;
+	col: number;
+}
+
+const monthMarkers: MonthMarker[] = [];
+let lastMonth = -1;
+for (const [i, day] of days.entries()) {
+	const d = new Date(`${day!.date}T00:00:00Z`);
+	const month = d.getUTCMonth();
+	if (month !== lastMonth) {
+		const col = Math.floor((padCount + i) / 7) + 1;
+		const prev = monthMarkers.at(-1);
+		if (prev && col - prev.col < 3) {
+			monthMarkers[monthMarkers.length - 1] = {
+				label: MONTH_SHORT[month]!,
+				col,
+			};
+		} else {
+			monthMarkers.push({ label: MONTH_SHORT[month]!, col });
+		}
+		lastMonth = month;
+	}
+}
+
+const padSlots = Array.from({ length: padCount });
+---
+
+<div class="contrib-wrap">
+	<div class="contrib-scroll">
+		<div class="contrib-months" style={`--weeks: ${weeks};`} aria-hidden="true">
+			{
+				monthMarkers.map((m) => (
+					<span class="contrib-month" style={`grid-column: ${m.col};`}>
+						{m.label}
+					</span>
+				))
+			}
+		</div>
+		<div
+			class="contrib-grid"
+			id="contrib-grid"
+			style={`--weeks: ${weeks};`}
+			data-default={defaultReadout}
+			aria-label="GitHub contribution activity"
+		>
+			{padSlots.map(() => <span aria-hidden="true" />)}
+			{
+				days.map((day) => (
+					<span
+						class="contrib-day"
+						data-l={day.level}
+						data-date={formatDate(day.date)}
+						data-count={day.count}
+					/>
+				))
+			}
+		</div>
+	</div>
+	<div class="contrib-foot">
+		<span id="contrib-readout">{defaultReadout}</span>
+		<span class="contrib-legend">
+			Less
+			<i style="background: var(--heat-0);"></i>
+			<i style="background: var(--heat-1);"></i>
+			<i style="background: var(--heat-2);"></i>
+			<i style="background: var(--heat-3);"></i>
+			<i style="background: var(--heat-4);"></i>
+			More
+		</span>
+	</div>
+</div>
+
+<script>
+	const grid = document.querySelector<HTMLElement>("#contrib-grid");
+	const readout = document.querySelector<HTMLElement>("#contrib-readout");
+	if (grid && readout) {
+		const defaultText = grid.dataset.default ?? readout.textContent ?? "";
+		grid.addEventListener("mouseover", (event) => {
+			const cell = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+				".contrib-day",
+			);
+			if (!cell) {
+				return;
+			}
+			const count = Number(cell.dataset.count ?? 0);
+			const date = cell.dataset.date ?? "";
+			const strong = document.createElement("strong");
+			strong.textContent = `${count === 0 ? "No" : count} contribution${count === 1 ? "" : "s"}`;
+			readout.replaceChildren(strong, document.createTextNode(` on ${date}`));
+		});
+		grid.addEventListener("mouseleave", () => {
+			readout.textContent = defaultText;
+		});
+	}
+</script>

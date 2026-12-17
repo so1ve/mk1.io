@@ -1,0 +1,194 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="404" description="Page not found." noindex={true}>
+	<section class="paper-plate folio-404">
+		<div class="canvas-404-wrap">
+			<canvas
+				class="canvas-404"
+				id="canvas-404"
+				aria-label="Interactive halftone 404"
+			>
+			</canvas>
+		</div>
+		<h1 class="title-404">Page not found</h1>
+		<p class="desc-404">
+			<code id="missing-path">/404</code> does not exist.
+		</p>
+		<div class="actions-404">
+			<a class="exhibit-link" href="/">← Home</a>
+			<a class="exhibit-link" href="/writing">Writing</a>
+			<button class="exhibit-link" data-open-search type="button">
+				Search
+			</button>
+		</div>
+	</section>
+</BaseLayout>
+
+<script>
+	const pathEl = document.querySelector("#missing-path");
+	if (pathEl && window.location.pathname) {
+		pathEl.textContent = window.location.pathname;
+	}
+
+	const canvas = document.querySelector<HTMLCanvasElement>("#canvas-404");
+	const ctx = canvas?.getContext("2d");
+
+	if (canvas && ctx) {
+		const el = canvas;
+		const c2d = ctx;
+		interface Dot {
+			ox: number;
+			oy: number;
+			x: number;
+			y: number;
+			vx: number;
+			vy: number;
+			r: number;
+			alpha: number;
+			pine: boolean;
+		}
+
+		let dots: Dot[] = [];
+		let W = 540;
+		let H = 216;
+		let dpr = 2;
+		const pointer = { x: -999, y: -999, active: false };
+		let rafId: number | null = null;
+
+		function hash2(x: number, y: number, period: number, seed: number) {
+			const ix = ((x % period) + period) % period;
+			const iy = ((y % period) + period) % period;
+			let n = (ix * 374_761_393 + iy * 668_265_263 + seed * 1_442_695_041) | 0;
+			n = (n ^ (n >>> 13)) * 1_274_126_177;
+
+			return ((n ^ (n >>> 16)) >>> 0) / 4_294_967_296;
+		}
+
+		function drawFrame() {
+			c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+			c2d.clearRect(0, 0, W, H);
+			const dark = document.documentElement.dataset.theme === "dark";
+			let moving = false;
+
+			for (const p of dots) {
+				if (pointer.active) {
+					const dx = p.x - pointer.x;
+					const dy = p.y - pointer.y;
+					const dist = Math.hypot(dx, dy);
+					const radius = 64;
+					if (dist < radius && dist > 0.1) {
+						const force = (1 - dist / radius) * 4.2;
+						p.vx += (dx / dist) * force;
+						p.vy += (dy / dist) * force;
+					}
+				}
+				p.vx += (p.ox - p.x) * 0.12;
+				p.vy += (p.oy - p.y) * 0.12;
+				p.vx *= 0.8;
+				p.vy *= 0.8;
+				p.x += p.vx;
+				p.y += p.vy;
+				if (
+					Math.abs(p.x - p.ox) > 0.15 ||
+					Math.abs(p.y - p.oy) > 0.15 ||
+					Math.abs(p.vx) > 0.08 ||
+					Math.abs(p.vy) > 0.08
+				) {
+					moving = true;
+				}
+				c2d.fillStyle = p.pine
+					? dark
+						? `rgba(127, 181, 158, ${p.alpha.toFixed(2)})`
+						: `rgba(37, 83, 70, ${p.alpha.toFixed(2)})`
+					: dark
+						? `rgba(232, 228, 218, ${(p.alpha * 0.72).toFixed(2)})`
+						: `rgba(38, 36, 31, ${(p.alpha * 0.7).toFixed(2)})`;
+				c2d.beginPath();
+				c2d.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+				c2d.fill();
+			}
+
+			rafId =
+				moving || pointer.active ? requestAnimationFrame(drawFrame) : null;
+		}
+
+		function sample404() {
+			const rect = el.getBoundingClientRect();
+			W = Math.max(320, Math.round(rect.width || 540));
+			H = Math.max(180, Math.round(rect.height || 216));
+			dpr = Math.min(2, window.devicePixelRatio || 1);
+			el.width = W * dpr;
+			el.height = H * dpr;
+
+			const off = document.createElement("canvas");
+			off.width = W;
+			off.height = H;
+			const octx = off.getContext("2d");
+			if (!octx) {
+				return;
+			}
+			octx.fillStyle = "#000";
+			octx.textAlign = "center";
+			octx.textBaseline = "middle";
+			const fontSize = Math.min(184, Math.round(W * 0.34));
+			octx.font = `600 ${fontSize}px "Source Serif 4 Variable", "Source Serif 4", Georgia, serif`;
+			octx.fillText("404", W / 2, H / 2 + 6);
+
+			const img = octx.getImageData(0, 0, W, H).data;
+			dots = [];
+			const step = 6;
+			for (let y = 3; y < H; y += step) {
+				for (let x = 3; x < W; x += step) {
+					const a = img[(y * W + x) * 4 + 3] ?? 0;
+					if (a < 80) {
+						continue;
+					}
+					const n = hash2(x, y, 997, 404);
+					const ny = y / H;
+					if (n > 0.88) {
+						continue;
+					}
+					const pine = n < 0.34;
+					const r = 0.85 + (1 - ny) * 0.85 + (a / 255) * 0.35;
+					const alpha = 0.28 + (1 - ny) * 0.48;
+					dots.push({ ox: x, oy: y, x, y, vx: 0, vy: 0, r, alpha, pine });
+				}
+			}
+			drawFrame();
+		}
+
+		function kick() {
+			if (!rafId) {
+				rafId = requestAnimationFrame(drawFrame);
+			}
+		}
+
+		canvas.addEventListener("pointermove", (event) => {
+			const r = canvas.getBoundingClientRect();
+			pointer.x = event.clientX - r.left;
+			pointer.y = event.clientY - r.top;
+			pointer.active = true;
+			kick();
+		});
+
+		canvas.addEventListener("pointerleave", () => {
+			pointer.active = false;
+			kick();
+		});
+
+		window.addEventListener("mk-theme-change", () => {
+			if (dots.length > 0) {
+				drawFrame();
+			}
+		});
+		window.addEventListener("resize", sample404);
+
+		if (document.fonts?.ready) {
+			document.fonts.ready.then(sample404);
+		} else {
+			sample404();
+		}
+	}
+</script>

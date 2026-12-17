@@ -1,0 +1,269 @@
+---
+import { env } from "cloudflare:workers";
+
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import {
+	type NoteRecord,
+	groupNotesByMonth,
+	listNotes,
+} from "../../lib/notes-db";
+import { getPublishedPosts } from "../../lib/posts";
+
+export const prerender = false;
+
+let notes: NoteRecord[] = [];
+let dbError = false;
+
+try {
+	notes = await listNotes(env.DB);
+} catch (error) {
+	dbError = true;
+	console.error(
+		JSON.stringify({ event: "notes_query_failed", error: String(error) }),
+	);
+}
+
+const posts = await getPublishedPosts();
+const postTitleByUrl = new Map(posts.map((p) => [p.url, p.title]));
+
+const tagCounts = new Map<string, number>();
+for (const note of notes) {
+	for (const tag of note.tags) {
+		tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+	}
+}
+const allTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
+
+const rawTagParam = Astro.url.searchParams.get("tag")?.trim() ?? "";
+const activeTag =
+	rawTagParam && tagCounts.has(rawTagParam) ? rawTagParam : "All";
+
+const visibleNotes =
+	activeTag === "All" ? notes : notes.filter((n) => n.tags.includes(activeTag));
+
+const monthGroups = groupNotesByMonth(visibleNotes);
+---
+
+<BaseLayout
+	title="Notes"
+	description="Short notes, snippets, and field observations."
+	activeNav="notes"
+>
+	<section class="paper-plate">
+		<div class="page-head">
+			<h1 class="page-h1">Notes</h1>
+			<div class="page-meta">
+				<span id="notes-count">
+					{
+						activeTag === "All"
+							? `${notes.length} ${notes.length === 1 ? "note" : "notes"}`
+							: `${visibleNotes.length} of ${notes.length} notes`
+					}
+				</span>
+				<a href="/notes/rss.xml">RSS</a>
+			</div>
+		</div>
+
+		{
+			allTags.length > 0 && (
+				<nav class="cat-nav" aria-label="Note tags">
+					<div class="cat-row" id="notes-tag-row">
+						<a
+							class="cat-btn"
+							href="/notes"
+							aria-current={activeTag === "All" ? "page" : "false"}
+						>
+							All<span>{notes.length}</span>
+						</a>
+						{allTags.map(([tag, count]) => (
+							<a
+								class="cat-btn"
+								href={`/notes?tag=${encodeURIComponent(tag)}`}
+								aria-current={activeTag === tag ? "page" : "false"}
+							>
+								#{tag}
+								<span>{count}</span>
+							</a>
+						))}
+					</div>
+				</nav>
+			)
+		}
+
+		<div
+			id="notes-groups"
+			style={allTags.length === 0 ? "margin-top: 2rem;" : undefined}
+		>
+			{
+				monthGroups.length > 0 ? (
+					monthGroups.map((group) => (
+						<div class="year-group">
+							<div class="year-label">
+								<span class="year-ghost" aria-hidden="true">
+									{group.ghost}
+								</span>
+								<span class="year-num note-month-num">{group.monthLabel}</span>
+								<span class="year-count">
+									{group.items.length}{" "}
+									{group.items.length === 1 ? "note" : "notes"}
+								</span>
+							</div>
+							<ol class="note-stream">
+								{group.items.map((note) => {
+									const resolvedRefLabel = note.ref
+										? (postTitleByUrl.get(note.ref.url) ?? note.ref.label)
+										: null;
+
+									return (
+										<li id={`note-${note.id}`}>
+											<article class="note-item">
+												<div class="note-head">
+													<button
+														class="note-time"
+														data-copy-note={note.id}
+														data-orig-time={note.timeLabel}
+														type="button"
+														title="Copy permalink"
+													>
+														<span class="note-date-day">{note.dayLabel}</span>
+														<span class="note-date-hm">{note.timeLabel}</span>
+													</button>
+													{note.tags.length > 0 && (
+														<div class="note-tags">
+															{note.tags.map((tag) => (
+																<a
+																	class:list={[
+																		"note-tag",
+																		activeTag === tag && "is-on",
+																	]}
+																	href={
+																		activeTag === tag
+																			? "/notes"
+																			: `/notes?tag=${encodeURIComponent(tag)}`
+																	}
+																>
+																	#{tag}
+																</a>
+															))}
+														</div>
+													)}
+												</div>
+
+												<div class="note-body">
+													{note.quote && (
+														<blockquote class="note-quote">
+															<p>"{note.quote.text}"</p>
+															<a
+																class="note-quote-src"
+																href={note.quote.url}
+																target="_blank"
+																rel="noopener"
+															>
+																{note.quote.source} ↗
+															</a>
+														</blockquote>
+													)}
+													{note.bodyHtml && (
+														<Fragment set:html={note.bodyHtml} />
+													)}
+													{note.media.length > 0 && (
+														<div
+															class:list={[
+																"note-media",
+																note.media.length > 1 && "is-pair",
+															]}
+														>
+															{note.media.map((m) => (
+																<button
+																	class="note-shot"
+																	data-zoom-src={m.url}
+																	data-zoom-alt={m.alt ?? ""}
+																	type="button"
+																>
+																	<img
+																		src={m.url}
+																		alt={m.alt ?? ""}
+																		loading="lazy"
+																		decoding="async"
+																	/>
+																</button>
+															))}
+														</div>
+													)}
+													{note.ref && resolvedRefLabel && (
+														<a class="note-ref" href={note.ref.url}>
+															→ {resolvedRefLabel}
+														</a>
+													)}
+												</div>
+											</article>
+										</li>
+									);
+								})}
+							</ol>
+						</div>
+					))
+				) : (
+					<p class="empty-state">
+						{dbError ? "Notes are temporarily unavailable." : "No notes yet."}
+					</p>
+				)
+			}
+		</div>
+	</section>
+
+	<dialog
+		slot="outside"
+		class="note-lightbox"
+		id="note-lightbox"
+		aria-label="Image preview"
+	>
+		<img id="note-lightbox-img" alt="" />
+	</dialog>
+</BaseLayout>
+
+<script>
+	const groups = document.querySelector("#notes-groups");
+	const lightbox = document.querySelector(
+		"#note-lightbox",
+	) as HTMLDialogElement | null;
+	const lightboxImg = document.querySelector(
+		"#note-lightbox-img",
+	) as HTMLImageElement | null;
+
+	lightbox?.addEventListener("click", () => lightbox.close());
+
+	groups?.addEventListener("click", async (event) => {
+		const target = event.target as HTMLElement | null;
+
+		const shotBtn = target?.closest<HTMLButtonElement>("[data-zoom-src]");
+		if (shotBtn && lightbox && lightboxImg) {
+			lightboxImg.src = shotBtn.dataset.zoomSrc ?? "";
+			lightboxImg.alt = shotBtn.dataset.zoomAlt ?? "";
+			lightbox.showModal();
+
+			return;
+		}
+
+		const timeBtn = target?.closest<HTMLButtonElement>("[data-copy-note]");
+		if (timeBtn) {
+			const id = timeBtn.dataset.copyNote;
+			const orig = timeBtn.dataset.origTime ?? "";
+			const hmEl = timeBtn.querySelector<HTMLElement>(".note-date-hm");
+			if (id) {
+				const permalink = `${window.location.origin}/notes#note-${id}`;
+				try {
+					await navigator.clipboard.writeText(permalink);
+				} catch {}
+			}
+			if (hmEl) {
+				timeBtn.classList.add("is-copied");
+				hmEl.textContent = "Copied";
+				window.setTimeout(() => {
+					timeBtn.classList.remove("is-copied");
+					hmEl.textContent = orig;
+				}, 1100);
+			}
+		}
+	});
+</script>

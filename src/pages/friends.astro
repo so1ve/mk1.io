@@ -1,0 +1,70 @@
+---
+import FriendAvatar from "../components/FriendAvatar.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getFriends } from "../lib/friends";
+import { COPY_SVG } from "../lib/icons";
+import { languageIconSvg } from "../lib/lang-icons";
+
+const friends = getFriends();
+const yamlIcon = languageIconSvg("yaml");
+const selfYaml = [
+	'name: "Ray"',
+	'url: "https://mk1.io"',
+	'description: "Never say never."',
+	'avatar: "https://img.mk1.io/img/avatar.png"',
+].join("\n");
+---
+
+<BaseLayout
+	title="Friends"
+	description="Blogs and sites from friends across the web."
+	activeNav="friends"
+>
+	<section class="paper-plate">
+		<div class="page-head">
+			<h1 class="page-h1">Friends</h1>
+			<div class="page-meta">
+				<span>{friends.length} sites</span>
+			</div>
+		</div>
+
+		<div class="prose" style="margin-top: 1.5rem;">
+			<pre
+				style="margin: 0;"
+				data-language="yaml"><span class="code-lang" aria-hidden="true"><Fragment set:html={yamlIcon} />friends.yaml</span><button class="copy-code" data-copy-raw={selfYaml} type="button" aria-label="Copy code" title="Copy code"><Fragment set:html={COPY_SVG} /></button><code><span class="code-line"><span class="tok-prop">name</span>: <span class="tok-str">"Ray"</span></span><span class="code-line"><span class="tok-prop">url</span>: <span class="tok-str">"https://mk1.io"</span></span><span class="code-line"><span class="tok-prop">description</span>: <span class="tok-str">"Never say never."</span></span><span class="code-line"><span class="tok-prop">avatar</span>: <span class="tok-str">"https://img.mk1.io/img/avatar.png"</span></span></code></pre>
+		</div>
+	</section>
+
+	<div class="plate-seam" aria-hidden="true"></div>
+
+	<section class="paper-plate">
+		<div class="friends-grid">
+			{
+				friends.map((friend) => (
+					<a
+						class="friend-entry"
+						href={friend.url}
+						target="_blank"
+						rel="noopener"
+					>
+						<FriendAvatar name={friend.name} avatar={friend.avatar} size="md" />
+						<div class="friend-entry-body">
+							<div>
+								<div class="friend-entry-top">
+									<span class="friend-entry-name">{friend.name}</span>
+									<span class="proj-arrow" aria-hidden="true">
+										↗
+									</span>
+								</div>
+								{friend.description && (
+									<p class="friend-entry-desc">{friend.description}</p>
+								)}
+							</div>
+							<span class="friend-entry-host">{friend.host}</span>
+						</div>
+					</a>
+				))
+			}
+		</div>
+	</section>
+</BaseLayout>

@@ -1,0 +1,43 @@
+---
+import { formatCompactNumber } from "../lib/format";
+import type { PinnedProject } from "../lib/github";
+import { FORK_SVG, STAR_SVG } from "../lib/icons";
+import { languageIconSvg } from "../lib/lang-icons";
+
+export interface Props {
+	project: PinnedProject;
+}
+
+const { project } = Astro.props;
+const langIcon = project.language ? languageIconSvg(project.language) : null;
+---
+
+<a class="proj-item" href={project.url} target="_blank" rel="noopener">
+	<div>
+		<div class="proj-head">
+			<span class="proj-name">
+				<span class="proj-owner">{project.owner}/</span>{project.name}
+			</span>
+			<span class="proj-arrow" aria-hidden="true">↗</span>
+		</div>
+		{project.description && <p class="proj-desc">{project.description}</p>}
+	</div>
+	<div class="proj-meta">
+		{
+			project.language && (
+				<span class="proj-meta-item proj-meta-lang">
+					{langIcon && <Fragment set:html={langIcon} />}
+					{project.language}
+				</span>
+			)
+		}
+		<span class="proj-meta-item">
+			<Fragment set:html={STAR_SVG} />
+			{formatCompactNumber(project.stars)}
+		</span>
+		<span class="proj-meta-item">
+			<Fragment set:html={FORK_SVG} />
+			{formatCompactNumber(project.forks)}
+		</span>
+	</div>
+</a>

@@ -1,0 +1,14 @@
+# Local Wrangler / Astro runtime secrets (copy to .dev.vars; never commit .dev.vars)
+# In production, set these via `wrangler secret put <NAME>`.
+
+# Random secret passed to Telegram setWebhook secret_token
+TELEGRAM_WEBHOOK_SECRET=replace-with-random-secret
+
+# Bot token from @BotFather (used to fetch uploaded photos via getFile and delete /del posts)
+TELEGRAM_BOT_TOKEN=replace-with-bot-token
+
+# Numeric Telegram channel ID (e.g. -1001234567890) allowed to publish #note posts
+TELEGRAM_CHANNEL_ID=-1000000000000
+
+# Optional Bearer token for POST /api/notes CLI publishing
+NOTES_API_TOKEN=replace-with-cli-token

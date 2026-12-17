@@ -1,0 +1,34 @@
+import { bindings, defineConfig } from "cf/config";
+
+export default defineConfig({
+	worker: {
+		name: "mk1",
+		compatibilityDate: "2026-12-17",
+		compatibilityFlags: ["nodejs_compat"],
+		entrypoint: "@astrojs/cloudflare/entrypoints/server",
+		assets: {
+			notFoundHandling: "404-page",
+			runWorkerFirst: ["/notes", "/notes/*", "/api/*"],
+		},
+		observability: {
+			enabled: true,
+			logs: {
+				enabled: true,
+				headSamplingRate: 1,
+			},
+			traces: {
+				enabled: true,
+				headSamplingRate: 0.1,
+			},
+		},
+		env: {
+			DB: bindings.d1({ name: "mk1-notes" }),
+			IMG_BUCKET: bindings.r2({ name: "img-mk1-io" }),
+			IMG_BASE_URL: bindings.text("https://img.mk1.io"),
+			TELEGRAM_WEBHOOK_SECRET: bindings.secret(),
+			TELEGRAM_BOT_TOKEN: bindings.secret(),
+			TELEGRAM_CHANNEL_ID: bindings.secret(),
+			NOTES_API_TOKEN: bindings.secret(),
+		},
+	},
+});

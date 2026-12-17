@@ -1,0 +1,303 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { formatShortDate } from "../../lib/format";
+import { collectCategoryTree, getPublishedPosts } from "../../lib/posts";
+
+const posts = await getPublishedPosts();
+const categories = collectCategoryTree(posts);
+
+const byYear = new Map<number, typeof posts>();
+for (const post of posts) {
+	const list = byYear.get(post.year) ?? [];
+	list.push(post);
+	byYear.set(post.year, list);
+}
+const yearGroups = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
+
+const categoryMeta = Object.fromEntries(
+	categories.map((c) => [
+		c.name,
+		{ count: c.count, subcategories: c.subcategories },
+	]),
+);
+---
+
+<BaseLayout
+	title="Writing"
+	description="Articles on Linux, NixOS, Vue tooling, TypeScript, and Rust."
+	activeNav="writing"
+>
+	<section class="paper-plate">
+		<div class="page-head">
+			<h1 class="page-h1">Writing</h1>
+			<div class="page-meta">
+				<span id="writing-count" data-total={posts.length}>
+					{posts.length} posts
+				</span>
+				<a href="/rss.xml">RSS</a>
+			</div>
+		</div>
+
+		<nav class="cat-nav" aria-label="Categories">
+			<div class="cat-row" id="cat-row-top">
+				<button
+					class="cat-btn"
+					data-cat="All"
+					aria-current="page"
+					type="button"
+				>
+					All<span>{posts.length}</span>
+				</button>
+				{
+					categories.map((cat) => (
+						<button
+							class="cat-btn"
+							data-cat={cat.name}
+							aria-current="false"
+							type="button"
+						>
+							{cat.name}
+							<span>{cat.count}</span>
+						</button>
+					))
+				}
+			</div>
+			<div
+				class="cat-row cat-row-sub"
+				id="cat-row-sub"
+				data-tree={JSON.stringify(categoryMeta)}
+				hidden
+			>
+			</div>
+		</nav>
+
+		<div id="writing-groups">
+			{
+				yearGroups.map(([year, items]) => (
+					<div class="year-group" data-year-group={year}>
+						<div class="year-label">
+							<span class="year-ghost" aria-hidden="true">
+								{String(year).slice(-2)}
+							</span>
+							<span class="year-num">{year}</span>
+							<span class="year-count">
+								{items.length} {items.length === 1 ? "post" : "posts"}
+							</span>
+						</div>
+						<ol class="year-posts">
+							{items.map((post) => (
+								<li
+									data-post-item
+									data-cat={post.category}
+									data-sub={post.subcategory ?? ""}
+								>
+									<div class="post-entry">
+										<a class="post-entry-btn" href={post.url}>
+											<div class="post-entry-top">
+												<h2 class="post-entry-title">{post.title}</h2>
+												<span class="post-entry-date">
+													{formatShortDate(post.published)}
+												</span>
+											</div>
+											{post.excerpt && (
+												<p class="post-entry-excerpt">{post.excerpt}</p>
+											)}
+											<span class="post-entry-cat">
+												{post.subcategory
+													? `${post.category} / ${post.subcategory}`
+													: post.category}
+											</span>
+										</a>
+									</div>
+								</li>
+							))}
+						</ol>
+					</div>
+				))
+			}
+		</div>
+	</section>
+</BaseLayout>
+
+<script>
+	interface SubItem {
+		name: string;
+		count: number;
+	}
+	type CatTree = Record<string, { count: number; subcategories: SubItem[] }>;
+
+	const topRow = document.querySelector<HTMLElement>("#cat-row-top");
+	const subRow = document.querySelector<HTMLElement>("#cat-row-sub");
+	const countEl = document.querySelector<HTMLElement>("#writing-count");
+	const groupsRoot = document.querySelector<HTMLElement>("#writing-groups");
+
+	if (topRow && subRow && countEl && groupsRoot) {
+		const tree = JSON.parse(subRow.dataset.tree ?? "{}") as CatTree;
+		const total = Number(countEl.dataset.total ?? 0);
+		const groups = [
+			...groupsRoot.querySelectorAll<HTMLElement>("[data-year-group]"),
+		];
+
+		const params = new URLSearchParams(window.location.search);
+		const initialCat = params.get("cat");
+		const initialSub = params.get("sub");
+
+		let activeCat = initialCat && tree[initialCat] ? initialCat : "All";
+		let activeSub: string | null =
+			activeCat !== "All" &&
+			initialSub &&
+			tree[activeCat]?.subcategories.some((s) => s.name === initialSub)
+				? initialSub
+				: null;
+
+		function renderSubRow() {
+			if (!subRow) {
+				return;
+			}
+			const meta = activeCat === "All" ? undefined : tree[activeCat];
+			if (!meta || meta.subcategories.length === 0) {
+				subRow.hidden = true;
+				subRow.replaceChildren();
+
+				return;
+			}
+
+			subRow.hidden = false;
+			const nodes: Node[] = [];
+
+			const label = document.createElement("span");
+			label.className = "cat-sub-label";
+			label.setAttribute("aria-hidden", "true");
+			label.textContent = `${activeCat} /`;
+			nodes.push(label);
+
+			function makeBtn(
+				text: string,
+				count: number,
+				subVal: string,
+				current: boolean,
+			) {
+				const btn = document.createElement("button");
+				btn.className = "cat-btn";
+				btn.type = "button";
+				btn.dataset.sub = subVal;
+				btn.setAttribute("aria-current", current ? "page" : "false");
+				btn.appendChild(document.createTextNode(text));
+				const span = document.createElement("span");
+				span.textContent = String(count);
+				btn.appendChild(span);
+
+				return btn;
+			}
+
+			nodes.push(makeBtn("All", meta.count, "", !activeSub));
+			for (const sub of meta.subcategories) {
+				nodes.push(
+					makeBtn(sub.name, sub.count, sub.name, activeSub === sub.name),
+				);
+			}
+			subRow.replaceChildren(...nodes);
+		}
+
+		function applyFilter(syncUrl: boolean) {
+			if (!topRow || !countEl) {
+				return;
+			}
+			for (const btn of topRow.querySelectorAll<HTMLButtonElement>(
+				"[data-cat]",
+			)) {
+				btn.setAttribute(
+					"aria-current",
+					btn.dataset.cat === activeCat ? "page" : "false",
+				);
+			}
+			renderSubRow();
+
+			let visibleTotal = 0;
+			for (const group of groups) {
+				const items = [
+					...group.querySelectorAll<HTMLElement>("[data-post-item]"),
+				];
+				const visibleItems: HTMLElement[] = [];
+				for (const item of items) {
+					const cat = item.dataset.cat ?? "";
+					const sub = item.dataset.sub ?? "";
+					const match =
+						activeCat === "All"
+							? true
+							: activeSub
+								? cat === activeCat && sub === activeSub
+								: cat === activeCat;
+					item.hidden = !match;
+					const entry = item.querySelector<HTMLElement>(".post-entry");
+					entry?.classList.remove("is-first", "is-last");
+					if (match) {
+						visibleItems.push(item);
+					}
+				}
+				visibleTotal += visibleItems.length;
+				group.hidden = visibleItems.length === 0;
+				const yrCount = group.querySelector(".year-count");
+				if (yrCount) {
+					yrCount.textContent = `${visibleItems.length} ${visibleItems.length === 1 ? "post" : "posts"}`;
+				}
+				if (visibleItems.length > 0) {
+					visibleItems[0]
+						?.querySelector<HTMLElement>(".post-entry")
+						?.classList.add("is-first");
+					visibleItems
+						.at(-1)
+						?.querySelector<HTMLElement>(".post-entry")
+						?.classList.add("is-last");
+				}
+			}
+
+			countEl.textContent =
+				visibleTotal === total
+					? `${total} posts`
+					: `${visibleTotal} of ${total} posts`;
+
+			if (syncUrl) {
+				const url = new URL(window.location.href);
+				if (activeCat === "All") {
+					url.searchParams.delete("cat");
+					url.searchParams.delete("sub");
+				} else {
+					url.searchParams.set("cat", activeCat);
+					if (activeSub) {
+						url.searchParams.set("sub", activeSub);
+					} else {
+						url.searchParams.delete("sub");
+					}
+				}
+				window.history.replaceState(null, "", url.pathname + url.search);
+			}
+		}
+
+		topRow.addEventListener("click", (event) => {
+			const btn = (
+				event.target as HTMLElement | null
+			)?.closest<HTMLButtonElement>("[data-cat]");
+			if (!btn?.dataset.cat) {
+				return;
+			}
+			activeCat = btn.dataset.cat;
+			activeSub = null;
+			applyFilter(true);
+		});
+
+		subRow.addEventListener("click", (event) => {
+			const btn = (
+				event.target as HTMLElement | null
+			)?.closest<HTMLButtonElement>("[data-sub]");
+			if (!btn) {
+				return;
+			}
+			const val = btn.dataset.sub ?? "";
+			activeSub = !val || activeSub === val ? null : val;
+			applyFilter(true);
+		});
+
+		applyFilter(false);
+	}
+</script>
