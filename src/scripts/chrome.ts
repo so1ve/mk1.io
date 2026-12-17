@@ -825,9 +825,21 @@ function initChrome() {
 	}
 
 	function highlightText(text: string, re: RegExp | null): string {
-		const safe = escapeHtml(text);
+		if (!re) {
+			return escapeHtml(text);
+		}
+		let out = "";
+		let last = 0;
+		re.lastIndex = 0;
+		for (const match of text.matchAll(re)) {
+			const idx = match.index ?? 0;
+			out += escapeHtml(text.slice(last, idx));
+			out += `<mark>${escapeHtml(match[0])}</mark>`;
+			last = idx + match[0].length;
+		}
+		out += escapeHtml(text.slice(last));
 
-		return re ? safe.replace(re, "<mark>$1</mark>") : safe;
+		return out;
 	}
 
 	function renderSearch(query: string) {

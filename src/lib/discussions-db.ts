@@ -78,9 +78,19 @@ export interface CreateDiscussionInput {
 	createdAt?: number;
 }
 
+export const MAX_PAGE_DISCUSSIONS = 500;
+
 export function normalizePageKey(raw: string): string | null {
 	const trimmed = raw.trim();
-	if (!trimmed || trimmed.length > 200 || !trimmed.startsWith("/")) {
+	if (
+		!trimmed ||
+		trimmed.length > 200 ||
+		!trimmed.startsWith("/") ||
+		trimmed.startsWith("//") ||
+		// eslint-disable-next-line no-control-regex
+		/[\u0000-\u001F\u007F\s?#\\]/.test(trimmed) ||
+		trimmed.includes("..")
+	) {
 		return null;
 	}
 	const clean = trimmed.replace(/\/+$/, "");
@@ -92,6 +102,7 @@ export async function listPageDiscussions(
 	db: D1Database,
 	pageKey: string,
 	viewerId: number | null,
+	limit = MAX_PAGE_DISCUSSIONS,
 ): Promise<DiscussionItem[]> {
 	const { results: rows } = await db
 		.prepare(
@@ -100,9 +111,10 @@ export async function listPageDiscussions(
 			        quote_exact, quote_prefix, quote_suffix, created_at, updated_at
 			 FROM discussions
 			 WHERE page_key = ?
-			 ORDER BY created_at ASC`,
+			 ORDER BY created_at ASC
+			 LIMIT ?`,
 		)
-		.bind(pageKey)
+		.bind(pageKey, limit)
 		.all<RawDiscussionRow>();
 
 	if (rows.length === 0) {
@@ -225,20 +237,52 @@ export async function findDiscussionMeta(
 	};
 }
 
-export async function countRecentUserPosts(
+export async function countPageDiscussions(
 	db: D1Database,
-	authorId: number,
-	windowSeconds: number,
+	pageKey: string,
 ): Promise<number> {
-	const since = Math.floor(Date.now() / 1000) - windowSeconds;
 	const row = await db
-		.prepare(
-			"SELECT COUNT(*) AS cnt FROM discussions WHERE author_id = ? AND created_at >= ?",
-		)
-		.bind(authorId, since)
+		.prepare("SELECT COUNT(*) AS cnt FROM discussions WHERE page_key = ?")
+		.bind(pageKey)
 		.first<{ cnt: number }>();
 
 	return Number(row?.cnt ?? 0);
+}
+
+/**
+ * Atomically consumes one unit from a fixed-window rate limit bucket in D1.
+ * Persists across discussion deletes so POST -> DELETE loops cannot bypass limits.
+ */
+export async function consumeRateLimit(
+	db: D1Database,
+	scope: string,
+	limit: number,
+	windowSeconds: number,
+): Promise<boolean> {
+	const now = Math.floor(Date.now() / 1000);
+	const slot = Math.floor(now / windowSeconds);
+	const bucket = `${scope}:${slot}`;
+	const expiresAt = (slot + 1) * windowSeconds;
+
+	const row = await db
+		.prepare(
+			`INSERT INTO rate_limits (bucket, count, expires_at)
+			 VALUES (?, 1, ?)
+			 ON CONFLICT(bucket) DO UPDATE SET count = count + 1
+			 RETURNING count`,
+		)
+		.bind(bucket, expiresAt)
+		.first<{ count: number }>();
+
+	const count = Number(row?.count ?? 0);
+	if (count === 1) {
+		await db
+			.prepare("DELETE FROM rate_limits WHERE expires_at <= ?")
+			.bind(now)
+			.run();
+	}
+
+	return count <= limit;
 }
 
 export async function createDiscussion(

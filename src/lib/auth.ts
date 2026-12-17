@@ -18,13 +18,30 @@ interface SessionPayload {
 	exp: number;
 }
 
-const SESSION_COOKIE = "mk_session";
-const OAUTH_STATE_COOKIE = "mk_oauth_state";
+interface OAuthStatePayload {
+	state: string;
+	next: string;
+	exp: number;
+}
+
+const SESSION_COOKIE_BASE = "mk_session";
+const OAUTH_STATE_COOKIE_BASE = "mk_oauth_state";
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const OAUTH_STATE_TTL_SECONDS = 10 * 60;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+
+const cookieName = (base: string, secure: boolean): string =>
+	secure ? `__Host-${base}` : base;
+
+function isSecureRequest(request: Request): boolean {
+	try {
+		return new URL(request.url).protocol === "https:";
+	} catch {
+		return true;
+	}
+}
 
 function toBase64Url(bytes: Uint8Array): string {
 	let binary = "";
@@ -110,62 +127,82 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
 		return "/";
 	}
 	const trimmed = raw.trim();
-	if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+	if (
+		!trimmed.startsWith("/") ||
+		trimmed.startsWith("//") ||
+		// eslint-disable-next-line no-control-regex
+		/[\u0000-\u001F\u007F\\]/.test(trimmed)
+	) {
 		return "/";
 	}
-	if (/[\r\n]/.test(trimmed)) {
-		return "/";
-	}
+	try {
+		const resolved = new URL(trimmed, SITE.url);
+		if (resolved.origin !== SITE.url) {
+			return "/";
+		}
 
-	return trimmed;
+		return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+	} catch {
+		return "/";
+	}
 }
 
 export function isSameOrigin(request: Request): boolean {
-	const origin = request.headers.get("origin");
-	if (!origin) {
-		return true;
+	const fetchSite = request.headers.get("sec-fetch-site");
+	if (fetchSite && fetchSite !== "same-origin") {
+		return false;
 	}
+
+	let expectedOrigin: string;
 	try {
-		return new URL(origin).origin === new URL(request.url).origin;
+		expectedOrigin = new URL(request.url).origin;
 	} catch {
 		return false;
 	}
+
+	const origin = request.headers.get("origin");
+	if (origin) {
+		try {
+			return new URL(origin).origin === expectedOrigin;
+		} catch {
+			return false;
+		}
+	}
+
+	const referer = request.headers.get("referer");
+	if (referer) {
+		try {
+			return new URL(referer).origin === expectedOrigin;
+		} catch {
+			return false;
+		}
+	}
+
+	return false;
 }
 
-export const isAdminLogin = (login: string): boolean =>
-	login.toLowerCase() === SITE.githubUser.toLowerCase();
+export const isAdminUser = (id: number): boolean => id === SITE.githubUserId;
 
-export async function createSessionCookie(
-	user: Omit<SessionUser, "isAdmin">,
+async function signPayload(
+	payload: SessionPayload | OAuthStatePayload,
 	secret: string,
-	secure: boolean,
 ): Promise<string> {
-	const payload: SessionPayload = {
-		...user,
-		exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
-	};
+	const trimmedSecret = secret.trim();
 	const body = toBase64Url(enc.encode(JSON.stringify(payload)));
-	const key = await importHmacKey(secret);
+	const key = await importHmacKey(trimmedSecret);
 	const sig = new Uint8Array(
 		await crypto.subtle.sign("HMAC", key, enc.encode(body)),
 	);
-	const token = `${body}.${toBase64Url(sig)}`;
 
-	return formatCookie(SESSION_COOKIE, token, SESSION_TTL_SECONDS, secure);
+	return `${body}.${toBase64Url(sig)}`;
 }
 
-export const clearSessionCookie = (secure: boolean): string =>
-	formatCookie(SESSION_COOKIE, "", 0, secure);
-
-export async function readSessionUser(
-	request: Request,
+async function verifyPayload<T>(
+	token: string | undefined,
 	secret: string | undefined,
-): Promise<SessionUser | null> {
-	if (!secret) {
-		return null;
-	}
-	const token = parseCookies(request).get(SESSION_COOKIE);
-	if (!token) {
+): Promise<T | null> {
+	const trimmedSecret = secret?.trim();
+	if (!trimmedSecret || !token) {
 		return null;
 	}
 	const dot = token.indexOf(".");
@@ -179,7 +216,7 @@ export async function readSessionUser(
 	}
 
 	try {
-		const key = await importHmacKey(secret);
+		const key = await importHmacKey(trimmedSecret);
 		const valid = await crypto.subtle.verify(
 			"HMAC",
 			key,
@@ -193,32 +230,64 @@ export async function readSessionUser(
 		if (!jsonBytes) {
 			return null;
 		}
-		const payload = JSON.parse(
-			dec.decode(jsonBytes),
-		) as Partial<SessionPayload>;
-		if (
-			typeof payload.id !== "number" ||
-			typeof payload.login !== "string" ||
-			typeof payload.exp !== "number" ||
-			payload.exp < Math.floor(Date.now() / 1000)
-		) {
-			return null;
-		}
 
-		return {
-			id: payload.id,
-			login: payload.login,
-			name: typeof payload.name === "string" ? payload.name : payload.login,
-			avatar: typeof payload.avatar === "string" ? payload.avatar : "",
-			url:
-				typeof payload.url === "string"
-					? payload.url
-					: `https://github.com/${payload.login}`,
-			isAdmin: isAdminLogin(payload.login),
-		};
+		return JSON.parse(dec.decode(jsonBytes)) as T;
 	} catch {
 		return null;
 	}
+}
+
+export async function createSessionCookie(
+	user: Omit<SessionUser, "isAdmin">,
+	secret: string,
+	secure: boolean,
+): Promise<string> {
+	const payload: SessionPayload = {
+		...user,
+		exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+	};
+	const token = await signPayload(payload, secret);
+
+	return formatCookie(
+		cookieName(SESSION_COOKIE_BASE, secure),
+		token,
+		SESSION_TTL_SECONDS,
+		secure,
+	);
+}
+
+export const clearSessionCookie = (secure: boolean): string =>
+	formatCookie(cookieName(SESSION_COOKIE_BASE, secure), "", 0, secure);
+
+export async function readSessionUser(
+	request: Request,
+	secret: string | undefined,
+): Promise<SessionUser | null> {
+	const token = parseCookies(request).get(
+		cookieName(SESSION_COOKIE_BASE, isSecureRequest(request)),
+	);
+	const payload = await verifyPayload<Partial<SessionPayload>>(token, secret);
+	if (
+		!payload ||
+		typeof payload.id !== "number" ||
+		typeof payload.login !== "string" ||
+		typeof payload.exp !== "number" ||
+		payload.exp < Math.floor(Date.now() / 1000)
+	) {
+		return null;
+	}
+
+	return {
+		id: payload.id,
+		login: payload.login,
+		name: typeof payload.name === "string" ? payload.name : payload.login,
+		avatar: typeof payload.avatar === "string" ? payload.avatar : "",
+		url:
+			typeof payload.url === "string"
+				? payload.url
+				: `https://github.com/${payload.login}`,
+		isAdmin: isAdminUser(payload.id),
+	};
 }
 
 export function createOAuthState(): string {
@@ -228,53 +297,50 @@ export function createOAuthState(): string {
 	return toBase64Url(bytes);
 }
 
-export function createOAuthStateCookie(
+export async function createOAuthStateCookie(
 	state: string,
 	nextPath: string,
+	secret: string,
 	secure: boolean,
-): string {
-	const value = toBase64Url(
-		enc.encode(JSON.stringify({ state, next: nextPath })),
-	);
+): Promise<string> {
+	const payload: OAuthStatePayload = {
+		state,
+		next: sanitizeNextPath(nextPath),
+		exp: Math.floor(Date.now() / 1000) + OAUTH_STATE_TTL_SECONDS,
+	};
+	const token = await signPayload(payload, secret);
 
 	return formatCookie(
-		OAUTH_STATE_COOKIE,
-		value,
+		cookieName(OAUTH_STATE_COOKIE_BASE, secure),
+		token,
 		OAUTH_STATE_TTL_SECONDS,
 		secure,
 	);
 }
 
 export const clearOAuthStateCookie = (secure: boolean): string =>
-	formatCookie(OAUTH_STATE_COOKIE, "", 0, secure);
+	formatCookie(cookieName(OAUTH_STATE_COOKIE_BASE, secure), "", 0, secure);
 
-export function readOAuthStateCookie(
+export async function readOAuthStateCookie(
 	request: Request,
-): { state: string; next: string } | null {
-	const raw = parseCookies(request).get(OAUTH_STATE_COOKIE);
-	if (!raw) {
+	secret: string | undefined,
+): Promise<{ state: string; next: string } | null> {
+	const token = parseCookies(request).get(
+		cookieName(OAUTH_STATE_COOKIE_BASE, isSecureRequest(request)),
+	);
+	const parsed = await verifyPayload<Partial<OAuthStatePayload>>(token, secret);
+	if (
+		!parsed ||
+		typeof parsed.state !== "string" ||
+		!parsed.state ||
+		typeof parsed.exp !== "number" ||
+		parsed.exp < Math.floor(Date.now() / 1000)
+	) {
 		return null;
 	}
-	const bytes = fromBase64Url(raw);
-	if (!bytes) {
-		return null;
-	}
-	try {
-		const parsed = JSON.parse(dec.decode(bytes)) as {
-			state?: unknown;
-			next?: unknown;
-		};
-		if (typeof parsed.state !== "string" || !parsed.state) {
-			return null;
-		}
 
-		return {
-			state: parsed.state,
-			next: sanitizeNextPath(
-				typeof parsed.next === "string" ? parsed.next : "/",
-			),
-		};
-	} catch {
-		return null;
-	}
+	return {
+		state: parsed.state,
+		next: sanitizeNextPath(typeof parsed.next === "string" ? parsed.next : "/"),
+	};
 }

@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 
+import { SITE } from "../../data/site";
 import { formatHost, normalizeTag, parseHttpUrl } from "../../lib/format";
 import type { NoteMedia, NoteQuote, NoteRef } from "../../lib/notes-db";
 import { insertCliNote } from "../../lib/notes-db";
@@ -21,8 +22,24 @@ function safeRefUrl(raw: unknown): string | null {
 		return null;
 	}
 	const trimmed = raw.trim();
-	if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
-		return trimmed;
+	if (trimmed.startsWith("/")) {
+		if (
+			trimmed.startsWith("//") ||
+			// eslint-disable-next-line no-control-regex
+			/[\u0000-\u001F\u007F\\]/.test(trimmed)
+		) {
+			return null;
+		}
+		try {
+			const resolved = new URL(trimmed, SITE.url);
+			if (resolved.origin !== SITE.url) {
+				return null;
+			}
+
+			return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+		} catch {
+			return null;
+		}
 	}
 
 	return parseHttpUrl(trimmed);

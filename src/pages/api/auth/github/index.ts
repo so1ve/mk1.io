@@ -10,7 +10,7 @@ import {
 
 export const prerender = false;
 
-export const GET: APIRoute = ({ request, url }) => {
+export const GET: APIRoute = async ({ request, url }) => {
 	const nextPath = sanitizeNextPath(url.searchParams.get("next"));
 	const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
 
@@ -23,7 +23,8 @@ export const GET: APIRoute = ({ request, url }) => {
 	}
 
 	const clientId = env.GITHUB_CLIENT_ID?.trim();
-	if (!clientId) {
+	const sessionSecret = env.SESSION_SECRET?.trim();
+	if (!clientId || !sessionSecret) {
 		return Response.json(
 			{ error: "GitHub OAuth is not configured" },
 			{ status: 503 },
@@ -43,7 +44,10 @@ export const GET: APIRoute = ({ request, url }) => {
 		"Location": authorizeUrl.href,
 		"Cache-Control": "no-store",
 	});
-	headers.append("Set-Cookie", createOAuthStateCookie(state, nextPath, secure));
+	headers.append(
+		"Set-Cookie",
+		await createOAuthStateCookie(state, nextPath, sessionSecret, secure),
+	);
 
 	// Keep request referenced to satisfy lint while preserving handler clarity.
 	void request.method;

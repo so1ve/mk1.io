@@ -34,9 +34,13 @@ export function findAnchorOffset(
 		return -1;
 	}
 
+	const MAX_MATCHES = 200;
 	const matches: number[] = [];
 	let from = 0;
-	while (from <= haystack.length - exact.length) {
+	while (
+		from <= haystack.length - exact.length &&
+		matches.length < MAX_MATCHES
+	) {
 		const idx = haystack.indexOf(exact, from);
 		if (idx === -1) {
 			break;

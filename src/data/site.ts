@@ -4,6 +4,7 @@ export const SITE = {
 	url: "https://mk1.io",
 	handle: "@so1ve",
 	githubUser: "so1ve",
+	githubUserId: 58_381_667,
 	bio: "I maintain open source projects. Studying in Beijing.",
 	description:
 		"Ray (@so1ve): maintainer of Vue Language Tools. Writing, notes, projects, and setup.",

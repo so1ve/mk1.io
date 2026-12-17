@@ -81,6 +81,7 @@ async function uploadTelegramImage(
 
 	const metaRes = await fetch(
 		`https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(fileId)}`,
+		{ signal: AbortSignal.timeout(10_000) },
 	);
 	if (!metaRes.ok) {
 		throw new Error(`Telegram getFile failed: HTTP ${metaRes.status}`);
@@ -99,6 +100,7 @@ async function uploadTelegramImage(
 
 	const fileRes = await fetch(
 		`https://api.telegram.org/file/bot${botToken}/${filePath}`,
+		{ signal: AbortSignal.timeout(15_000) },
 	);
 	if (!fileRes.ok) {
 		throw new Error(`Telegram file download failed: HTTP ${fileRes.status}`);
@@ -149,12 +151,13 @@ async function deleteTelegramMessage(
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ chat_id: chatId, message_id: messageId }),
+		signal: AbortSignal.timeout(5000),
 	}).catch((error) => {
 		console.error(
 			JSON.stringify({
 				event: "telegram_delete_message_failed",
 				messageId,
-				error: String(error),
+				error: String(error).replaceAll(botToken, "[redacted]"),
 			}),
 		);
 	});
@@ -190,6 +193,7 @@ export const POST: APIRoute = async ({ request }) => {
 
 	if (
 		!env.TELEGRAM_CHANNEL_ID ||
+		typeof post.chat?.id !== "number" ||
 		String(post.chat.id) !== String(env.TELEGRAM_CHANNEL_ID).trim()
 	) {
 		return Response.json({ ok: true, ignored: "wrong_channel" });

@@ -18,8 +18,7 @@ export default defineConfig({
 				headSamplingRate: 1,
 			},
 			traces: {
-				enabled: true,
-				headSamplingRate: 0.1,
+				enabled: false,
 			},
 		},
 		env: {
