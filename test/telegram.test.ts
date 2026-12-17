@@ -222,17 +222,13 @@ describe("renderPlainNoteHtml", () => {
 });
 
 describe("parseCodeMeta", () => {
-	it("parses title and opt-in collapse flag", () => {
+	it("parses code block titles and ignores flag tokens", () => {
 		expect(parseCodeMeta('title="ssdt.asl" collapse')).toEqual({
 			title: "ssdt.asl",
-			collapse: true,
 		});
 		expect(parseCodeMeta("acpi-boost.nix")).toEqual({
 			title: "acpi-boost.nix",
-			collapse: false,
 		});
-		expect(parseCodeMeta(undefined)).toEqual({
-			collapse: false,
-		});
+		expect(parseCodeMeta(undefined)).toEqual({});
 	});
 });

@@ -39,7 +39,7 @@ ThinkPad P14s Gen 5 AMD（Ryzen 7 PRO 8840HS，`21MEA002CD`，BIOS `R2LET41W` / 
 
 ### `ssdt.asl`
 
-```asl title="ssdt.asl" collapse
+```asl title="ssdt.asl"
 /*
  * ThinkPad P14s Gen 5 AMD (21MEA002CD, BIOS R2LET41W / EC R2LHT30W)
  *

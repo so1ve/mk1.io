@@ -365,7 +365,7 @@ function initChrome() {
 		});
 	}
 
-	// Code copy, opt-in collapse, lightbox triggers, and delegated search triggers
+	// Code copy, lightbox triggers, and delegated search triggers
 	document.addEventListener("click", async (event) => {
 		const target = event.target as HTMLElement | null;
 
@@ -436,19 +436,6 @@ function initChrome() {
 			} catch {}
 			copyBtn.dataset.copied = "";
 			window.setTimeout(() => delete copyBtn.dataset.copied, 1200);
-
-			return;
-		}
-
-		const toggleBtn = target?.closest<HTMLButtonElement>(".code-toggle");
-		if (toggleBtn) {
-			const pre = toggleBtn.closest("pre[data-collapsible]");
-			if (pre) {
-				const collapsed = pre.hasAttribute("data-collapsed");
-				pre.toggleAttribute("data-collapsed", !collapsed);
-				toggleBtn.setAttribute("aria-expanded", String(collapsed));
-				toggleBtn.textContent = collapsed ? "Collapse" : "Show all";
-			}
 		}
 	});
 

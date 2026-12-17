@@ -194,14 +194,12 @@ export const rehypeSidenotes = () => (tree: HastRoot) => {
 
 interface FenceMeta {
 	title?: string;
-	collapse: boolean;
 }
 
 export function parseCodeMeta(meta: string | undefined): FenceMeta {
 	if (!meta) {
-		return { collapse: false };
+		return {};
 	}
-	let collapse = false;
 	let title: string | undefined;
 
 	const titleMatch = meta.match(/title=(?:"([^"]+)"|'([^']+)'|(\S+))/);
@@ -211,16 +209,18 @@ export function parseCodeMeta(meta: string | undefined): FenceMeta {
 
 	const cleaned = meta.replace(/title=(?:"[^"]+"|'[^']+'|\S+)/g, "").trim();
 	for (const token of cleaned.split(/[\s,]+/).filter(Boolean)) {
-		if (token === "collapse" || token === "collapsible") {
-			collapse = true;
-		} else if (token === "twoslash" || token === "diff") {
+		if (
+			token === "collapse" ||
+			token === "collapsible" ||
+			token === "twoslash" ||
+			token === "diff"
+		) {
 			continue;
-		} else {
-			title ??= token;
 		}
+		title ??= token;
 	}
 
-	return { title, collapse };
+	return { title };
 }
 
 const COPY_BUTTON_CHILDREN: ElementContent[] = [
@@ -305,8 +305,7 @@ function svgStringToHast(svg: string): Element {
 
 /**
  * Shiki transformer that decorates every code block with the monograph header
- * (language SVG icon + filename/language label), copy button, and opt-in
- * collapse button (`collapse` fence meta).
+ * (language SVG icon + filename/language label) and copy button.
  */
 export const shikiCodeFrame = () => ({
 	name: "mk1-code-frame",
@@ -319,7 +318,7 @@ export const shikiCodeFrame = () => ({
 				? this.options.lang
 				: "text";
 		const rawMeta = this.options.meta?.__raw;
-		const { title, collapse } = parseCodeMeta(rawMeta);
+		const { title } = parseCodeMeta(rawMeta);
 		const label = title && title.length > 0 ? title : lang;
 
 		node.properties = {
@@ -355,21 +354,6 @@ export const shikiCodeFrame = () => ({
 				children: COPY_BUTTON_CHILDREN,
 			},
 		];
-
-		if (collapse) {
-			node.properties.dataCollapsible = "";
-			node.properties.dataCollapsed = "";
-			headerChildren.push({
-				type: "element",
-				tagName: "button",
-				properties: {
-					className: ["code-toggle"],
-					type: "button",
-					ariaExpanded: "false",
-				},
-				children: [{ type: "text", value: "Show all" }],
-			});
-		}
 
 		node.children = [...headerChildren, ...node.children];
 	},
