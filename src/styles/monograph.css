@@ -1433,10 +1433,15 @@ body {
 }
 
 .lightbox {
-	max-width: min(94vw, 72rem);
-	max-height: 92dvh;
-	padding: 0;
-	overflow: visible;
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	max-width: none;
+	height: 100dvh;
+	max-height: none;
+	margin: 0;
+	padding: clamp(1rem, 3vw, 2rem);
+	overflow: hidden;
 	outline: none;
 	border: 0;
 	background: transparent;
@@ -1444,45 +1449,52 @@ body {
 }
 
 .lightbox[open] {
-	display: flex;
+	display: grid;
+	place-items: center;
 }
 
 .lightbox::backdrop {
+	background: transparent;
+}
+
+.lightbox-backdrop {
+	position: fixed;
+	inset: 0;
 	background: rgb(16 15 13 / 0.82);
-	backdrop-filter: blur(6px);
-	-webkit-backdrop-filter: blur(6px);
-	transition: opacity 180ms ease-out;
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	cursor: zoom-out;
 }
 
-@starting-style {
-	.lightbox[open]::backdrop {
-		opacity: 0;
-	}
-}
-
-:root[data-theme="dark"] .lightbox::backdrop {
+:root[data-theme="dark"] .lightbox-backdrop {
 	background: rgb(8 8 7 / 0.88);
 }
 
 .lightbox-figure {
+	position: relative;
+	z-index: 1;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.7rem;
+	gap: 0.75rem;
 	margin: 0;
-	min-width: 0;
+	max-width: 100%;
+	max-height: 100%;
+	pointer-events: none;
 }
 
 .lightbox-img {
 	display: block;
-	max-width: min(94vw, 72rem);
-	max-height: 84dvh;
+	max-width: min(92vw, 72rem);
+	max-height: 82dvh;
 	width: auto;
 	height: auto;
 	border-radius: 3px;
 	object-fit: contain;
-	box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+	box-shadow: 0 28px 72px rgb(0 0 0 / 0.48);
 	cursor: zoom-out;
+	pointer-events: auto;
+	will-change: transform;
 }
 
 .lightbox-caption {
@@ -1491,21 +1503,7 @@ body {
 	font-size: 0.8125rem;
 	line-height: 1.5;
 	text-align: center;
-	transition: opacity 160ms ease-out;
-}
-
-@starting-style {
-	.lightbox[open] .lightbox-caption {
-		opacity: 0;
-	}
-}
-
-.image-zoom-transition {
-	view-transition-name: image-zoom;
-}
-
-:root:has(.image-zoom-transition) {
-	view-transition-name: none;
+	pointer-events: auto;
 }
 
 .note-code {
@@ -4296,10 +4294,6 @@ html:has(.search-modal[open]) {
 /* =====================================================================
    VIEW TRANSITIONS — INSTANT PAGE SWAP WITH SLIDING ACTIVE BAR
    ===================================================================== */
-::view-transition {
-	pointer-events: none;
-}
-
 ::view-transition-old(root) {
 	animation: none;
 	opacity: 0;
@@ -4328,16 +4322,8 @@ html:has(.search-modal[open]) {
 	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-::view-transition-group(image-zoom) {
-	z-index: 40;
-	animation-duration: 210ms;
-	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.rail-indicator.is-animated,
-	.lightbox::backdrop,
-	.lightbox-caption,
 	.annot-drawer {
 		transition: none;
 	}

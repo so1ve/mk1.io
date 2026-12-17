@@ -283,8 +283,10 @@ function initChrome() {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	});
 
-	// Unified image lightbox with View Transition zoom from the source image
+	// Unified image lightbox with physical spring FLIP zoom from source image
 	const lightbox = document.querySelector<HTMLDialogElement>("#lightbox");
+	const lightboxBackdrop =
+		document.querySelector<HTMLElement>("#lightbox-backdrop");
 	const lightboxImg = document.querySelector<HTMLImageElement>("#lightbox-img");
 	const lightboxCaption =
 		document.querySelector<HTMLElement>("#lightbox-caption");
@@ -295,9 +297,27 @@ function initChrome() {
 		sourceEl?: HTMLImageElement;
 	}
 
+	const SPRING_OPEN =
+		"linear(0, 0.0485, 0.1613, 0.3015, 0.4451, 0.578, 0.6928, 0.7868, 0.8604, 0.9156, 0.9552, 0.9822, 0.9995, 1.0096, 1.0146, 1.0162, 1.0157, 1.014, 1.0118, 1.0094, 1.0072, 1.0053, 1.0037, 1.0025, 1)";
+	const SPRING_CLOSE =
+		"linear(0, 0.0397, 0.1311, 0.2444, 0.3615, 0.4724, 0.5717, 0.6575, 0.7296, 0.7889, 0.837, 0.8753, 0.9054, 0.9289, 0.947, 0.9608, 0.9713, 0.9791, 0.985, 0.9893, 1)";
+	const SHADOW_REST = "0 2px 8px rgb(0 0 0 / 0.08)";
+	const SHADOW_LIFT = "0 28px 72px rgb(0 0 0 / 0.48)";
+
 	let gallery: LightboxItem[] = [];
 	let galleryIdx = 0;
 	let lightboxClosing = false;
+	let activeAnims: Animation[] = [];
+
+	const prefersReducedMotion = () =>
+		window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+	function cancelLightboxAnims() {
+		for (const anim of activeAnims) {
+			anim.cancel();
+		}
+		activeAnims = [];
+	}
 
 	function isInViewport(el: HTMLElement | undefined): el is HTMLElement {
 		if (!el?.isConnected) {
@@ -310,36 +330,33 @@ function initChrome() {
 		);
 	}
 
-	async function transitionImage(update: () => void) {
-		if (
-			typeof document.startViewTransition !== "function" ||
-			window.matchMedia("(prefers-reduced-motion: reduce)").matches
-		) {
-			update();
+	function flipFrame(from: DOMRect, to: DOMRect, sourceEl?: HTMLElement) {
+		const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+		const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+		const scaleX = from.width / to.width;
+		const scaleY = from.height / to.height;
+		const scale = Math.max(scaleX, scaleY);
+		const insetX = Math.max(0, (to.width - from.width / scale) / 2);
+		const insetY = Math.max(0, (to.height - from.height / scale) / 2);
+		const transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
 
-			return;
+		if (insetX < 0.5 && insetY < 0.5) {
+			return { transform, cropped: false, clipPath: "" };
 		}
-		const transition = document.startViewTransition(update);
-		try {
-			await transition.finished;
-		} catch (error) {
-			if (
-				!(error instanceof DOMException) ||
-				(error.name !== "AbortError" && error.name !== "InvalidStateError")
-			) {
-				throw error;
-			}
-		}
-	}
+		const rawRadius = sourceEl
+			? Number.parseFloat(getComputedStyle(sourceEl).borderRadius) || 0
+			: 0;
+		const round = (rawRadius / scale).toFixed(2);
 
-	function clearZoomTransitionClass() {
-		for (const el of document.querySelectorAll(".image-zoom-transition")) {
-			el.classList.remove("image-zoom-transition");
-		}
+		return {
+			transform,
+			cropped: true,
+			clipPath: `inset(${insetY.toFixed(2)}px ${insetX.toFixed(2)}px round ${round}px)`,
+		};
 	}
 
 	function clearLightbox() {
-		clearZoomTransitionClass();
+		cancelLightboxAnims();
 		if (lightboxImg) {
 			lightboxImg.removeAttribute("src");
 			lightboxImg.alt = "";
@@ -352,7 +369,7 @@ function initChrome() {
 		galleryIdx = 0;
 	}
 
-	function showLightboxItem(idx: number) {
+	function showLightboxItem(idx: number, direction = 0) {
 		if (!lightboxImg || gallery.length === 0) {
 			return;
 		}
@@ -365,6 +382,20 @@ function initChrome() {
 			lightboxCaption.textContent = text;
 			lightboxCaption.hidden = !text;
 		}
+		if (direction !== 0 && !prefersReducedMotion()) {
+			cancelLightboxAnims();
+			const anim = lightboxImg.animate(
+				[
+					{
+						opacity: 0.35,
+						transform: `translate3d(${direction * 22}px, 0, 0) scale(0.985)`,
+					},
+					{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+				],
+				{ duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+			);
+			activeAnims = [anim];
+		}
 	}
 
 	async function openLightbox(items: LightboxItem[], startIdx: number) {
@@ -374,31 +405,99 @@ function initChrome() {
 		const dialogEl = lightbox;
 		const imgEl = lightboxImg;
 
+		cancelLightboxAnims();
+		lightboxClosing = false;
 		gallery = items;
 		showLightboxItem(startIdx);
-		if (dialogEl.open) {
-			return;
-		}
-
-		const sourceEl = gallery[galleryIdx]?.sourceEl;
-		if (!isInViewport(sourceEl)) {
-			dialogEl.showModal();
-
-			return;
-		}
 
 		if (!imgEl.complete) {
 			await imgEl.decode().catch(() => {});
 		}
 
-		clearZoomTransitionClass();
-		sourceEl.classList.add("image-zoom-transition");
-		await transitionImage(() => {
-			sourceEl.classList.remove("image-zoom-transition");
-			imgEl.classList.add("image-zoom-transition");
+		const sourceEl = gallery[galleryIdx]?.sourceEl;
+		const fromRect = isInViewport(sourceEl)
+			? sourceEl.getBoundingClientRect()
+			: null;
+
+		if (!dialogEl.open) {
 			dialogEl.showModal();
-		});
-		imgEl.classList.remove("image-zoom-transition");
+		}
+
+		if (prefersReducedMotion()) {
+			return;
+		}
+
+		const toRect = imgEl.getBoundingClientRect();
+		const anims: Animation[] = [];
+
+		if (lightboxBackdrop) {
+			anims.push(
+				lightboxBackdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
+					duration: 260,
+					easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+				}),
+			);
+		}
+
+		if (fromRect && toRect.width > 0 && toRect.height > 0) {
+			const start = flipFrame(fromRect, toRect, sourceEl);
+			const fromKey: Keyframe = start.cropped
+				? {
+						transform: start.transform,
+						clipPath: start.clipPath,
+						boxShadow: SHADOW_REST,
+					}
+				: { transform: start.transform, boxShadow: SHADOW_REST };
+			const toKey: Keyframe = start.cropped
+				? {
+						transform: "translate3d(0, 0, 0) scale(1)",
+						clipPath: "inset(0px 0px round 3px)",
+						boxShadow: SHADOW_LIFT,
+					}
+				: {
+						transform: "translate3d(0, 0, 0) scale(1)",
+						boxShadow: SHADOW_LIFT,
+					};
+			anims.push(
+				imgEl.animate([fromKey, toKey], {
+					duration: 420,
+					easing: SPRING_OPEN,
+				}),
+			);
+		} else {
+			anims.push(
+				imgEl.animate(
+					[
+						{ opacity: 0, transform: "scale(0.94)" },
+						{ opacity: 1, transform: "scale(1)" },
+					],
+					{ duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+				),
+			);
+		}
+
+		if (lightboxCaption && !lightboxCaption.hidden) {
+			anims.push(
+				lightboxCaption.animate(
+					[
+						{ opacity: 0, transform: "translate3d(0, 6px, 0)" },
+						{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+					],
+					{
+						duration: 220,
+						delay: 90,
+						easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+						fill: "backwards",
+					},
+				),
+			);
+		}
+
+		activeAnims = anims;
+		await Promise.allSettled(anims.map((a) => a.finished));
+		if (activeAnims === anims) {
+			activeAnims = [];
+		}
 	}
 
 	async function closeLightbox() {
@@ -407,23 +506,99 @@ function initChrome() {
 		}
 		const dialogEl = lightbox;
 		const imgEl = lightboxImg;
-		const target = gallery[galleryIdx]?.sourceEl;
+
+		if (prefersReducedMotion()) {
+			dialogEl.close();
+			clearLightbox();
+
+			return;
+		}
 
 		lightboxClosing = true;
+		const liveImgRect = imgEl.getBoundingClientRect();
+		const liveBackdropOpacity = lightboxBackdrop
+			? Number(getComputedStyle(lightboxBackdrop).opacity) || 1
+			: 1;
+		const target = gallery[galleryIdx]?.sourceEl;
+
+		cancelLightboxAnims();
+
+		const restRect = imgEl.getBoundingClientRect();
+		const destRect = isInViewport(target)
+			? target.getBoundingClientRect()
+			: null;
+		const anims: Animation[] = [];
+
+		if (lightboxBackdrop) {
+			anims.push(
+				lightboxBackdrop.animate(
+					[{ opacity: liveBackdropOpacity }, { opacity: 0 }],
+					{
+						duration: 240,
+						easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+						fill: "forwards",
+					},
+				),
+			);
+		}
+
+		if (lightboxCaption && !lightboxCaption.hidden) {
+			anims.push(
+				lightboxCaption.animate(
+					[
+						{ opacity: 1, transform: "translate3d(0, 0, 0)" },
+						{ opacity: 0, transform: "translate3d(0, 4px, 0)" },
+					],
+					{ duration: 110, easing: "ease-out", fill: "forwards" },
+				),
+			);
+		}
+
+		if (destRect && restRect.width > 0 && restRect.height > 0) {
+			const start = flipFrame(liveImgRect, restRect);
+			const end = flipFrame(destRect, restRect, target);
+			const fromKey: Keyframe = end.cropped
+				? {
+						transform: start.transform,
+						clipPath: "inset(0px 0px round 3px)",
+						boxShadow: SHADOW_LIFT,
+					}
+				: { transform: start.transform, boxShadow: SHADOW_LIFT };
+			const toKey: Keyframe = end.cropped
+				? {
+						transform: end.transform,
+						clipPath: end.clipPath,
+						boxShadow: SHADOW_REST,
+					}
+				: { transform: end.transform, boxShadow: SHADOW_REST };
+			anims.push(
+				imgEl.animate([fromKey, toKey], {
+					duration: 290,
+					easing: SPRING_CLOSE,
+					fill: "forwards",
+				}),
+			);
+		} else {
+			anims.push(
+				imgEl.animate(
+					[
+						{ opacity: 1, transform: "scale(1)" },
+						{ opacity: 0, transform: "scale(0.94)" },
+					],
+					{
+						duration: 180,
+						easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+						fill: "forwards",
+					},
+				),
+			);
+		}
+
+		activeAnims = anims;
 		try {
-			if (isInViewport(target)) {
-				clearZoomTransitionClass();
-				imgEl.classList.add("image-zoom-transition");
-				await transitionImage(() => {
-					dialogEl.close();
-					imgEl.classList.remove("image-zoom-transition");
-					target.classList.add("image-zoom-transition");
-				});
-				target.classList.remove("image-zoom-transition");
-			} else {
-				dialogEl.close();
-			}
+			await Promise.allSettled(anims.map((a) => a.finished));
 		} finally {
+			dialogEl.close();
 			clearLightbox();
 			lightboxClosing = false;
 		}
@@ -438,6 +613,16 @@ function initChrome() {
 			}
 		});
 
+		dialogEl.addEventListener(
+			"wheel",
+			(event) => {
+				if (dialogEl.open && Math.abs(event.deltaY) >= 18) {
+					void closeLightbox();
+				}
+			},
+			{ passive: true },
+		);
+
 		dialogEl.addEventListener("cancel", (event) => {
 			event.preventDefault();
 			void closeLightbox();
@@ -450,15 +635,15 @@ function initChrome() {
 		});
 
 		document.addEventListener("keydown", (event) => {
-			if (!dialogEl.open || gallery.length < 2) {
+			if (!dialogEl.open || gallery.length < 2 || lightboxClosing) {
 				return;
 			}
 			if (event.key === "ArrowRight") {
 				event.preventDefault();
-				showLightboxItem(galleryIdx + 1);
+				showLightboxItem(galleryIdx + 1, 1);
 			} else if (event.key === "ArrowLeft") {
 				event.preventDefault();
-				showLightboxItem(galleryIdx - 1);
+				showLightboxItem(galleryIdx - 1, -1);
 			}
 		});
 	}
