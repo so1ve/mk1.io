@@ -87,8 +87,8 @@ describe("auth session cookies", () => {
 	});
 
 	it("sanitizes next paths against open redirects and signs OAuth state cookies", async () => {
-		expect(sanitizeNextPath("/posts/firn#comments")).toBe(
-			"/posts/firn#comments",
+		expect(sanitizeNextPath("/writing/firn#comments")).toBe(
+			"/writing/firn#comments",
 		);
 		expect(sanitizeNextPath("/writing?cat=Linux")).toBe("/writing?cat=Linux");
 		expect(sanitizeNextPath("https://evil.example")).toBe("/");
@@ -140,7 +140,7 @@ describe("auth session cookies", () => {
 		expect(
 			isSameOrigin(
 				new Request("https://mk1.io/api/discussions", {
-					headers: { referer: "https://mk1.io/posts/firn" },
+					headers: { referer: "https://mk1.io/writing/firn" },
 				}),
 			),
 		).toBeTruthy();
@@ -174,13 +174,13 @@ describe("auth session cookies", () => {
 	});
 
 	it("rejects malformed page keys", () => {
-		expect(normalizePageKey("/posts/firn/")).toBe("/posts/firn");
+		expect(normalizePageKey("/writing/firn/")).toBe("/writing/firn");
 		expect(normalizePageKey("/about")).toBe("/about");
 		expect(normalizePageKey("//evil.example")).toBeNull();
-		expect(normalizePageKey("/posts/firn?x=1")).toBeNull();
-		expect(normalizePageKey("/posts/firn#top")).toBeNull();
-		expect(normalizePageKey("/posts/../secret")).toBeNull();
-		expect(normalizePageKey("/posts/firn\ninjected")).toBeNull();
+		expect(normalizePageKey("/writing/firn?x=1")).toBeNull();
+		expect(normalizePageKey("/writing/firn#top")).toBeNull();
+		expect(normalizePageKey("/writing/../secret")).toBeNull();
+		expect(normalizePageKey("/writing/firn\ninjected")).toBeNull();
 	});
 });
 

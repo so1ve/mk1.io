@@ -98,8 +98,8 @@ legacyPath: posts/%E5%B9%B4%E7%BB%88%E6%80%BB%E7%BB%93/goodbye-2025.html
 
 如你所见，博客在这一年里根本就没多少新内容，也就只有两篇原创文章，，，实际上是有很多想法的，但是总是提不起兴趣来写。在此列出一些小小的计划：
 
-- 把 [Clerc：一个轻量但强大的命令行框架](/posts/hey-clerc) 写完；
-- 把 [Vue Language Tools 解析](/posts/1-develop-and-basics) 系列写完；
+- 把 [Clerc：一个轻量但强大的命令行框架](/writing/hey-clerc) 写完；
+- 把 [Vue Language Tools 解析](/writing/1-develop-and-basics) 系列写完；
 - 写一篇讲解 ESLint 插件开发的文章；
 - 写一篇讲解 Prettier 插件开发的文章；
 

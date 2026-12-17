@@ -8,7 +8,7 @@ export default so1ve(
 			".devenv/**",
 			"dist/**",
 			"screenshots/**",
-			"src/content/posts/**",
+			"src/content/writing/**",
 		],
 	},
 	{

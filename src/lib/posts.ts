@@ -3,7 +3,7 @@ import { getCollection } from "astro:content";
 
 import { stripInlineMarkdown } from "./format";
 
-export type PostEntry = CollectionEntry<"posts">;
+export type PostEntry = CollectionEntry<"writing">;
 
 export interface PostSummary {
 	entry: PostEntry;
@@ -43,7 +43,7 @@ function deriveExcerpt(body: string | undefined, maxLen = 135): string {
 }
 
 export async function getPublishedPosts(): Promise<PostSummary[]> {
-	const entries = await getCollection("posts", ({ data }) => !data.draft);
+	const entries = await getCollection("writing", ({ data }) => !data.draft);
 
 	return entries
 		.sort((a, b) => {
@@ -62,7 +62,7 @@ export async function getPublishedPosts(): Promise<PostSummary[]> {
 			return {
 				entry,
 				slug,
-				url: `/posts/${slug}`,
+				url: `/writing/${slug}`,
 				title: entry.data.title,
 				published: entry.data.published,
 				year: entry.data.published.getUTCFullYear(),

@@ -98,14 +98,14 @@ function parseOwnPostRef(rawUrl: string): NoteRef | null {
 	if (!OWN_POST_HOSTS.has(u.hostname.replace(/^www\./, ""))) {
 		return null;
 	}
-	const match = /^\/posts\/([^/?#]+)/.exec(u.pathname);
+	const match = /^\/(?:writing|posts)\/([^/?#]+)/.exec(u.pathname);
 	if (!match?.[1]) {
 		return null;
 	}
 	const slug = decodeURIComponent(match[1]).replace(/\.html$/, "");
 
 	return {
-		url: `/posts/${slug}`,
+		url: `/writing/${slug}`,
 		label: slug.replaceAll("-", " "),
 	};
 }

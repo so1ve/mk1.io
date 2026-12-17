@@ -102,7 +102,7 @@ NixOS 用户可以直接试跑：
 nix run github:so1ve/latchshot
 ```
 
-如果要写进 NixOS 配置，在 `flake.nix` 里加上 input（可以顺便配上我上篇博客写的 [Firn 二进制缓存](/posts/firn) `https://cache.so1ve.dev`，免得在本地重新编译）：
+如果要写进 NixOS 配置，在 `flake.nix` 里加上 input（可以顺便配上我上篇博客写的 [Firn 二进制缓存](/writing/firn) `https://cache.so1ve.dev`，免得在本地重新编译）：
 
 ```nix
 inputs.latchshot.url = "github:so1ve/latchshot";

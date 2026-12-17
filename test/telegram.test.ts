@@ -96,7 +96,7 @@ describe("parseTelegramMessage", () => {
 		const quote = "Make invalid states unrepresentable.";
 		const src = "https://matklad.github.io/2026/post";
 		const body = "写 Vue Language Tools 虚拟代码映射时很有同感。";
-		const ref = "https://mk1.io/posts/thinkpad-amd-ssdt-power-limit";
+		const ref = "https://mk1.io/writing/thinkpad-amd-ssdt-power-limit";
 		const tail = "#note #dev";
 		const text = `${quote}\n${src}\n\n${body}\n${ref}\n${tail}`;
 
@@ -125,11 +125,36 @@ describe("parseTelegramMessage", () => {
 			url: src,
 		});
 		expect(res.ref).toEqual({
-			url: "/posts/thinkpad-amd-ssdt-power-limit",
+			url: "/writing/thinkpad-amd-ssdt-power-limit",
 			label: "thinkpad amd ssdt power limit",
 		});
 		expect(res.bodyText).toBe(body);
 		expect(res.tags).toEqual(["dev"]);
+	});
+
+	it("normalizes legacy /posts/<slug> own-blog refs to /writing/<slug>", () => {
+		const ref = "https://mk1.io/posts/thinkpad-amd-ssdt-power-limit";
+		const text = `旧链接测试\n${ref}\n#note`;
+		const res = parseTelegramMessage(
+			makeMsg({
+				text,
+				entities: [
+					{ type: "url", offset: text.indexOf(ref), length: ref.length },
+					{ type: "hashtag", offset: text.indexOf("#note"), length: 5 },
+				],
+			}),
+		);
+
+		expect(res.action).toBe("upsert");
+
+		if (res.action !== "upsert") {
+			return;
+		}
+
+		expect(res.ref).toEqual({
+			url: "/writing/thinkpad-amd-ssdt-power-limit",
+			label: "thinkpad amd ssdt power limit",
+		});
 	});
 
 	it("renders pre code blocks with diff styling and escapes untrusted HTML/URLs", () => {

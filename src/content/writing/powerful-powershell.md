@@ -13,7 +13,7 @@ legacyPath: posts/%E5%BC%80%E5%8F%91%E7%9B%B8%E5%85%B3/powerful-powershell.html
 
 ## 安装所需要的软件
 
-这里我使用 Scoop 进行安装，如果本地没有 Scoop 的话可以去看看 [这篇文章](/posts/hey-managers)。
+这里我使用 Scoop 进行安装，如果本地没有 Scoop 的话可以去看看 [这篇文章](/writing/hey-managers)。
 
 ```bash
 $ scoop install pscolor posh-cargo posh-docker posh-git scoop-completion dockercompletion bottom starship zoxide git-aliases hub
