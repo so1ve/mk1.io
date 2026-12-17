@@ -278,6 +278,45 @@ function initChrome() {
 	}
 
 	let pendingNotesRail = false;
+	let brandObserver: IntersectionObserver | null = null;
+
+	function disconnectBrandObserver() {
+		brandObserver?.disconnect();
+		brandObserver = null;
+	}
+
+	function syncBrandAvatar() {
+		disconnectBrandObserver();
+		const brand = document.querySelector<HTMLElement>(".brand-btn");
+		if (!brand) {
+			return;
+		}
+		const portrait = document.querySelector<HTMLElement>(
+			".cover-avatar, .portrait-img",
+		);
+		if (!portrait) {
+			brand.dataset.brandAvatar = "visible";
+
+			return;
+		}
+		const headerHeight =
+			document.querySelector<HTMLElement>(".mk-header")?.offsetHeight ?? 50;
+		const isPortraitVisible = () =>
+			portrait.getBoundingClientRect().bottom > headerHeight;
+		brand.dataset.brandAvatar = isPortraitVisible() ? "hidden" : "visible";
+
+		brandObserver = new IntersectionObserver(
+			(entries) => {
+				const entry = entries[0];
+				if (!entry) {
+					return;
+				}
+				brand.dataset.brandAvatar = entry.isIntersecting ? "hidden" : "visible";
+			},
+			{ rootMargin: `-${headerHeight}px 0px 0px 0px`, threshold: 0 },
+		);
+		brandObserver.observe(portrait);
+	}
 
 	document.addEventListener("astro:before-preparation", (rawEvent) => {
 		const event = rawEvent as TransitionPreparationEvent;
@@ -304,6 +343,7 @@ function initChrome() {
 	});
 
 	document.addEventListener("astro:before-swap", (rawEvent) => {
+		disconnectBrandObserver();
 		const event = rawEvent as TransitionBeforeSwapEvent;
 		event.newDocument.documentElement.dataset.theme =
 			document.documentElement.dataset.theme ?? "light";
@@ -359,6 +399,7 @@ function initChrome() {
 		renderCoverField();
 		syncThemeButton();
 		syncMarginUtils();
+		syncBrandAvatar();
 	});
 
 	window.addEventListener("resize", () => {

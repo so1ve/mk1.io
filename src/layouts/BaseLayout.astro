@@ -35,6 +35,8 @@ const pageTitle = title
 	: `${SITE.name} (${SITE.domain})`;
 const canonicalUrl = canonical ?? new URL(Astro.url.pathname, SITE.url).href;
 
+const hasHeroPortrait = activeNav === "home" || activeNav === "about";
+
 const NAV_ITEMS = [
 	{ key: "writing", label: "Writing", href: "/writing" },
 	{ key: "notes", label: "Notes", href: "/notes" },
@@ -108,9 +110,27 @@ const NAV_ITEMS = [
 
 			<div class="mk-column">
 				<header class="mk-header">
-					<a class="brand-btn" href="/" aria-label="Ray, home">
-						<span class="brand-name">{SITE.name}</span>
-						<span class="brand-sub">{SITE.domain}</span>
+					<a
+						class="brand-btn"
+						href="/"
+						aria-label="Ray, home"
+						data-brand-avatar={hasHeroPortrait ? "hidden" : "visible"}
+					>
+						<span class="brand-avatar-slot" aria-hidden="true">
+							<img
+								class="brand-avatar"
+								src={SITE.avatarFallback}
+								alt=""
+								width="22"
+								height="22"
+								decoding="async"
+							/>
+						</span>
+						<span class="brand-wordmark">
+							<span class="brand-name">{SITE.name}</span>
+							<span class="brand-sep" aria-hidden="true">/</span>
+							<span class="brand-sub">{SITE.domain}</span>
+						</span>
 					</a>
 
 					<div class="header-right">

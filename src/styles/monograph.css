@@ -207,15 +207,54 @@ body {
 .brand-btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.55rem;
-	padding: 0 1.25rem;
+	padding: 0 1.2rem;
+	border-right: 1px solid var(--rail);
 	color: var(--ink-strong);
 	text-decoration: none;
-	transition: opacity 90ms ease-out;
+	transition: background-color 90ms ease-out;
 }
 
 .brand-btn:hover {
-	opacity: 0.72;
+	background: var(--paper-hover);
+}
+
+.brand-avatar-slot {
+	display: inline-flex;
+	width: 22px;
+	height: 22px;
+	margin-right: 0.55rem;
+	flex: none;
+	overflow: hidden;
+	opacity: 1;
+	transform: scale(1);
+	transition:
+		width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+		margin-right 200ms cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 160ms ease-out,
+		transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand-avatar {
+	width: 22px;
+	height: 22px;
+	flex: none;
+	border-radius: 5px;
+	border: 1px solid var(--rail);
+	object-fit: cover;
+	display: block;
+}
+
+.brand-btn[data-brand-avatar="hidden"] .brand-avatar-slot {
+	width: 0;
+	margin-right: 0;
+	opacity: 0;
+	transform: scale(0.82);
+}
+
+.brand-wordmark {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.36rem;
 }
 
 .brand-name {
@@ -226,8 +265,13 @@ body {
 	line-height: 1;
 }
 
-.brand-sub {
+.brand-sep {
 	color: var(--ink-faint);
+	font: 400 12px/1 var(--font-mono);
+}
+
+.brand-sub {
+	color: var(--ink-muted);
 	font: 400 12px/1 var(--font-mono);
 }
 
@@ -334,6 +378,7 @@ body {
 }
 
 @media (max-width: 640px) {
+	.brand-sep,
 	.brand-sub,
 	.search-label {
 		display: none;
@@ -346,10 +391,18 @@ body {
 		inset: auto 0.34rem 0;
 	}
 	.brand-btn {
-		padding: 0 0.68rem;
+		padding: 0 0.5rem 0 var(--pad-x);
+		border-right: 0;
+	}
+	.brand-avatar-slot {
+		margin-right: 0.45rem;
 	}
 	.search-cell {
-		padding: 0 0.62rem;
+		padding: 0 var(--pad-x) 0 0.5rem;
+		border-left: 0;
+	}
+	.search-active-bar {
+		inset: auto var(--pad-x) 0 0.5rem;
 	}
 	.mk-nav {
 		padding-inline: 0.25rem;
@@ -361,17 +414,29 @@ body {
 		padding: 0 0.26rem;
 		font-size: 0.75rem;
 	}
-	.nav-item[aria-current="page"]::after {
+	.nav-active-bar {
 		inset: auto 0.26rem 0;
 	}
 	.brand-btn {
-		padding: 0 0.56rem;
+		padding: 0 0.4rem 0 0.85rem;
+	}
+	.brand-avatar-slot {
+		width: 20px;
+		height: 20px;
+		margin-right: 0.38rem;
+	}
+	.brand-avatar {
+		width: 20px;
+		height: 20px;
 	}
 	.brand-name {
 		font-size: 0.98rem;
 	}
 	.search-cell {
-		padding: 0 0.54rem;
+		padding: 0 0.85rem 0 0.45rem;
+	}
+	.search-active-bar {
+		inset: auto 0.85rem 0 0.45rem;
 	}
 	.mk-nav {
 		padding-inline: 0.15rem;
@@ -4683,6 +4748,7 @@ html:has(.search-modal[open]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.brand-avatar-slot,
 	.rail-indicator.is-animated,
 	.sidenote-card {
 		transition: none;
