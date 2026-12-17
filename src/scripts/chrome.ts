@@ -1,14 +1,6 @@
 import { escapeHtml } from "../lib/format";
-
-interface SearchItem {
-	kind: "post" | "project";
-	title: string;
-	summary?: string;
-	meta: string;
-	date?: string;
-	url: string;
-	search: string;
-}
+import type { SearchHit, SearchItem } from "../lib/search";
+import { parseSearchTerms, searchItems } from "../lib/search";
 
 interface TransitionPreparationEvent extends Event {
 	from: URL;
@@ -767,36 +759,55 @@ function initChrome() {
 		}
 	});
 
-	// Search modal (lazy-fetches /search.json on first open)
+	// Search modal (lazy-fetches /search.json and /api/notes on first open)
 	const modal = document.querySelector<HTMLDialogElement>("#search-modal");
 	const input = document.querySelector<HTMLInputElement>("#search-input");
 	const clearBtn = document.querySelector<HTMLButtonElement>("#clear-search");
 	const status = document.querySelector<HTMLElement>("#search-status");
 	const results = document.querySelector<HTMLElement>("#search-results");
 
-	let corpus: SearchItem[] | null = null;
-	let loading: Promise<SearchItem[]> | null = null;
+	let staticItems: SearchItem[] | null = null;
+	let noteItems: SearchItem[] | null = null;
+	let loading: Promise<void> | null = null;
 	let activeIndex = 0;
 
-	async function loadCorpus(): Promise<SearchItem[]> {
-		if (corpus) {
-			return corpus;
+	const getCorpus = (): SearchItem[] => [
+		...(staticItems ?? []),
+		...(noteItems ?? []),
+	];
+
+	async function fetchSearchEndpoint(url: string): Promise<SearchItem[]> {
+		try {
+			const res = await fetch(url);
+			if (!res.ok) {
+				return [];
+			}
+			const data: unknown = await res.json();
+
+			return Array.isArray(data) ? (data as SearchItem[]) : [];
+		} catch {
+			return [];
 		}
-		loading ??= fetch("/search.json")
-			.then(async (r): Promise<SearchItem[]> => {
-				if (!r.ok) {
-					return [];
+	}
+
+	function ensureCorpusLoaded(): Promise<void> {
+		if (staticItems && noteItems) {
+			return Promise.resolve();
+		}
+		loading ??= Promise.all([
+			fetchSearchEndpoint("/search.json").then((items) => {
+				staticItems = items;
+				if (modal?.open && input) {
+					renderSearch(input.value);
 				}
-				const data: unknown = await r.json();
-
-				return Array.isArray(data) ? (data as SearchItem[]) : [];
-			})
-			.catch(() => [])
-			.then((items) => {
-				corpus = items;
-
-				return items;
-			});
+			}),
+			fetchSearchEndpoint("/api/notes").then((items) => {
+				noteItems = items;
+				if (modal?.open && input && input.value.trim().length > 0) {
+					renderSearch(input.value);
+				}
+			}),
+		]).then(() => {});
 
 		return loading;
 	}
@@ -846,28 +857,26 @@ function initChrome() {
 		if (!results) {
 			return;
 		}
-		const items = corpus ?? [];
+		const items = getCorpus();
 		const trimmed = query.trim();
-		const terms = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+		const terms = parseSearchTerms(query);
 
 		if (clearBtn) {
 			clearBtn.hidden = query.length === 0;
 		}
 
-		const hits: SearchItem[] =
+		const hits: SearchHit[] =
 			terms.length > 0
-				? items
-						.filter((item) => terms.every((t) => item.search.includes(t)))
-						.sort((a, b) => {
-							const aTitle = a.title.toLowerCase();
-							const bTitle = b.title.toLowerCase();
-							const aScore = terms.filter((t) => aTitle.includes(t)).length;
-							const bScore = terms.filter((t) => bTitle.includes(t)).length;
-
-							return bScore - aScore;
-						})
-						.slice(0, 12)
-				: items.filter((item) => item.kind === "post").slice(0, 6);
+				? searchItems(items, query, 12)
+				: items
+						.filter((item) => item.kind === "post")
+						.slice(0, 6)
+						.map((item) => ({
+							item,
+							url: item.url,
+							score: 0,
+							snippet: item.summary,
+						}));
 
 		if (hits.length === 0) {
 			if (status) {
@@ -886,24 +895,35 @@ function initChrome() {
 					: "Recent";
 		}
 
-		const pattern = terms
+		const highlightTerms = [
+			...new Set(
+				terms.flatMap((t) =>
+					t.startsWith("#") && t.length > 1 ? [t, t.slice(1)] : [t],
+				),
+			),
+		].sort((a, b) => b.length - a.length);
+		const pattern = highlightTerms
 			.map((t) => t.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
 			.join("|");
 		const re = pattern ? new RegExp(`(${pattern})`, "gi") : null;
 
 		results.innerHTML = hits
-			.map((h, idx) => {
-				const isExternal = h.url.startsWith("http");
+			.map((hit, idx) => {
+				const h = hit.item;
+				const isExternal = hit.url.startsWith("http");
 				const titleHtml = highlightText(h.title, re);
-				const summaryHtml = h.summary
-					? `<p class="search-hit-summary">${highlightText(h.summary, re)}</p>`
+				const secHtml = hit.matchedHeading
+					? `<div class="search-hit-sec">§ ${highlightText(hit.matchedHeading, re)}</div>`
+					: "";
+				const summaryHtml = hit.snippet
+					? `<p class="search-hit-summary">${highlightText(hit.snippet, re)}</p>`
 					: "";
 				const extArrow = isExternal
 					? '<span class="search-hit-ext" aria-hidden="true">↗</span>'
 					: "";
 				const external = isExternal ? ' target="_blank" rel="noopener"' : "";
 
-				return `<a class="search-hit${idx === 0 ? " is-active" : ""}" role="option" aria-selected="${idx === 0}" data-hit-idx="${idx}" href="${escapeHtml(h.url)}"${external}><div class="search-hit-top"><span class="search-hit-title">${titleHtml}${extArrow}</span><span class="search-hit-meta">${highlightText(h.meta, re)}</span></div>${summaryHtml}</a>`;
+				return `<a class="search-hit${idx === 0 ? " is-active" : ""}" role="option" aria-selected="${idx === 0}" data-hit-idx="${idx}" href="${escapeHtml(hit.url)}"${external}><div class="search-hit-top"><span class="search-hit-title">${titleHtml}${extArrow}</span><span class="search-hit-meta">${highlightText(h.meta, re)}</span></div>${secHtml}${summaryHtml}</a>`;
 			})
 			.join("");
 		activeIndex = 0;
@@ -922,8 +942,10 @@ function initChrome() {
 			clearBtn.hidden = true;
 		}
 		input.focus();
-		await loadCorpus();
-		renderSearch(input.value);
+		if (staticItems) {
+			renderSearch(input.value);
+		}
+		await ensureCorpusLoaded();
 	}
 
 	if (modal && input && results) {
@@ -943,6 +965,16 @@ function initChrome() {
 
 		modalEl.addEventListener("click", (event) => {
 			if (event.target === modalEl) {
+				modalEl.close();
+			}
+		});
+
+		resultsEl.addEventListener("click", (event) => {
+			if (
+				(event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
+					".search-hit",
+				)
+			) {
 				modalEl.close();
 			}
 		});

@@ -1,24 +1,35 @@
+import { render } from "astro:content";
+
 import { FEATURED_PROJECTS, OTHER_WORK } from "../data/projects";
 import { formatDate } from "../lib/format";
 import { getPublishedPosts } from "../lib/posts";
+import type { SearchItem } from "../lib/search";
+import { extractMarkdownSections } from "../lib/search";
 
 export async function GET() {
 	const posts = await getPublishedPosts();
 
+	const postItems: SearchItem[] = await Promise.all(
+		posts.map(async (post) => {
+			const { headings } = await render(post.entry);
+			const sections = extractMarkdownSections(post.entry.body, headings);
+
+			return {
+				kind: "post" as const,
+				title: post.title,
+				summary: post.excerpt,
+				meta: post.subcategory
+					? `${post.category} / ${post.subcategory}`
+					: post.category,
+				date: formatDate(post.published),
+				url: post.url,
+				sections,
+			};
+		}),
+	);
+
 	const seenUrls = new Set<string>();
-	const items = [
-		...posts.map((post) => ({
-			kind: "post" as const,
-			title: post.title,
-			summary: post.excerpt,
-			meta: post.subcategory
-				? `${post.category} / ${post.subcategory}`
-				: post.category,
-			date: formatDate(post.published),
-			url: post.url,
-			search:
-				`${post.title} ${post.category} ${post.subcategory ?? ""} ${post.excerpt}`.toLowerCase(),
-		})),
+	const projectItems: SearchItem[] = [
 		...FEATURED_PROJECTS.map((repo) => {
 			seenUrls.add(repo.url);
 
@@ -28,8 +39,6 @@ export async function GET() {
 				summary: repo.description,
 				meta: repo.language,
 				url: repo.url,
-				search:
-					`${repo.owner}/${repo.name} ${repo.description} ${repo.language}`.toLowerCase(),
 			};
 		}),
 		...OTHER_WORK.filter((item) => !seenUrls.has(item.url)).map((item) => ({
@@ -38,11 +47,10 @@ export async function GET() {
 			summary: item.note,
 			meta: item.tag,
 			url: item.url,
-			search: `${item.name} ${item.tag} ${item.note}`.toLowerCase(),
 		})),
 	];
 
-	return new Response(JSON.stringify(items), {
+	return new Response(JSON.stringify([...postItems, ...projectItems]), {
 		headers: { "Content-Type": "application/json; charset=utf-8" },
 	});
 }

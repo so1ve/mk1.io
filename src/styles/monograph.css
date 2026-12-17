@@ -4554,14 +4554,24 @@ html:has(.search-modal[open]) {
 	white-space: nowrap;
 }
 
+.search-hit-sec {
+	margin-top: 0.16rem;
+	overflow: hidden;
+	color: var(--ink-faint);
+	font: 400 11.5px/1.35 var(--font-mono);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .search-hit-summary {
-	margin: 0.2rem 0 0;
+	display: -webkit-box;
+	margin: 0.22rem 0 0;
 	overflow: hidden;
 	color: var(--ink-muted);
 	font-size: 0.8125rem;
 	line-height: 1.5;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
 }
 
 .search-hit mark {

@@ -2,12 +2,85 @@ import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 
 import { SITE } from "../../data/site";
-import { formatHost, normalizeTag, parseHttpUrl } from "../../lib/format";
-import type { NoteMedia, NoteQuote, NoteRef } from "../../lib/notes-db";
-import { insertCliNote } from "../../lib/notes-db";
+import {
+	formatHost,
+	formatNoteParts,
+	normalizeTag,
+	parseHttpUrl,
+} from "../../lib/format";
+import type {
+	NoteMedia,
+	NoteQuote,
+	NoteRecord,
+	NoteRef,
+} from "../../lib/notes-db";
+import { insertCliNote, listNotes } from "../../lib/notes-db";
+import type { SearchItem } from "../../lib/search";
 import { renderPlainNoteHtml, verifySecret } from "../../lib/telegram";
 
 export const prerender = false;
+
+function noteToSearchItem(note: NoteRecord): SearchItem {
+	const parts = formatNoteParts(note.createdAt);
+	const rawLines = note.bodyText
+		.split("\n")
+		.map((l) => l.trim())
+		.filter(Boolean);
+	const lead = rawLines[0] ?? note.quote?.text ?? note.id;
+	const title = lead.length > 72 ? `${lead.slice(0, 72).trimEnd()}…` : lead;
+	const rest = rawLines.slice(1).join(" ");
+	const summarySource =
+		rest.length > 0 ? rest : (note.quote?.text ?? note.bodyText);
+	const summary =
+		summarySource.length > 180
+			? `${summarySource.slice(0, 180).trimEnd()}…`
+			: summarySource;
+	const tagSuffix =
+		note.tags.length > 0
+			? ` · ${note.tags
+					.slice(0, 2)
+					.map((t) => `#${t}`)
+					.join(" ")}`
+			: "";
+	const body = [
+		note.bodyText,
+		note.quote?.text ?? "",
+		note.quote?.source ?? "",
+		note.ref?.label ?? "",
+	]
+		.filter(Boolean)
+		.join(" ")
+		.replaceAll(/\s+/g, " ")
+		.trim();
+
+	return {
+		kind: "note",
+		title,
+		summary: summary === title ? "" : summary,
+		meta: `Note${tagSuffix} · ${parts.dayLabel}`,
+		date: parts.dayLabel,
+		tags: note.tags,
+		url: `/notes#note-${note.id}`,
+		body,
+	};
+}
+
+export const GET: APIRoute = async () => {
+	try {
+		const notes = await listNotes(env.DB, 200);
+		const items = notes.map(noteToSearchItem);
+
+		return Response.json(items, {
+			headers: { "Cache-Control": "public, max-age=60, s-maxage=60" },
+		});
+	} catch (error) {
+		console.error(
+			JSON.stringify({ event: "notes_search_failed", error: String(error) }),
+		);
+
+		return Response.json([], { headers: { "Cache-Control": "no-store" } });
+	}
+};
 
 interface CreateNotePayload {
 	text?: unknown;
